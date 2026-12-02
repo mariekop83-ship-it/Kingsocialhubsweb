@@ -86,7 +86,7 @@
     drawer.innerHTML = '<div class="ksh-drawer-head"><div class="ksh-drawer-brand">King Social Hub</div><button class="ksh-drawer-close" type="button" aria-label="Close menu">×</button></div>' +
       '<a class="ksh-drawer-link" href="/dashboard">🏠 <span>Home</span></a>' +
       '<button class="ksh-menu-toggle" type="button" aria-expanded="false" aria-controls="kshMarketplaceSub">🛍️ <span>Marketplace</span><span class="ksh-chevron">⌄</span></button>' +
-      '<div class="ksh-submenu" id="kshMarketplaceSub"><a class="ksh-sub-link" href="/marketplace">Marketplace 1</a><a class="ksh-sub-link" href="/marketplace2">Marketplace 2</a><a class="ksh-sub-link" href="/marketplace3">Marketplace 3</a><a class="ksh-sub-link" href="/marketplace4">Marketplace 4</a></div>' +
+      '<div class="ksh-submenu" id="kshMarketplaceSub"><a class="ksh-sub-link" href="/marketplace">Marketplace</a></div>' +
       '<button class="ksh-menu-toggle" type="button" aria-expanded="false" aria-controls="kshNumbersSub">📱 <span>Buy Number</span><span class="ksh-chevron">⌄</span></button>' +
       '<div class="ksh-submenu" id="kshNumbersSub"><a class="ksh-sub-link" href="/buy-number-1">Buy Number 1</a><a class="ksh-sub-link" href="/buy-number-2">Buy Number 2</a><a class="ksh-sub-link" href="/buy-number-3">Buy Number 3</a><a class="ksh-sub-link" href="/temp-email">Temp Email</a><a class="ksh-sub-link" href="/rental">Rental</a></div>' +
       '<button class="ksh-menu-toggle" type="button" aria-expanded="false" aria-controls="kshBoostSub">🚀 <span>Boost</span><span class="ksh-chevron">⌄</span></button>' +

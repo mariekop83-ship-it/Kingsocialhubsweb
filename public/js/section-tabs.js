@@ -24,12 +24,9 @@
       ]
     },
     logs: {
-      pages: ['/marketplace', '/marketplace2', '/marketplace3', '/marketplace4', '/purchases'],
+      pages: ['/marketplace', '/purchases'],
       tabs: [
-        ['🛍️ Marketplace 1', '/marketplace', ['/marketplace']],
-        ['🛍️ Marketplace 2', '/marketplace2', ['/marketplace2']],
-        ['🛍️ Marketplace 3', '/marketplace3', ['/marketplace3']],
-        ['🛍️ Marketplace 4', '/marketplace4', ['/marketplace4']],
+        ['🛍️ Marketplace', '/marketplace', ['/marketplace']],
         ['📦 Marketplace History', '/purchases', ['/purchases']]
       ]
     }
