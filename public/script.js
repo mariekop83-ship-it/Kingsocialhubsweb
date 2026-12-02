@@ -1899,11 +1899,32 @@ function renderExtCard(item) {
     </div>
   </div>`;
 }
+// Site-styled "are you sure?" banner. Resolves true only when the buyer clicks "Yes, buy now".
+function askBuyConfirm(item) {
+  return new Promise(resolve => {
+    const o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    o.innerHTML = `<div data-ans="no" style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div>
+      <div role="dialog" aria-modal="true" style="position:relative;max-width:380px;width:100%;background:var(--card,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
+        <div style="font-size:18px;font-weight:700;margin-bottom:8px">Confirm purchase</div>
+        <div style="font-size:14px;color:var(--muted,#666);margin-bottom:18px">Are you sure you want to buy <b style="color:var(--text,#111)">${esc(item.title)}</b> for <b style="color:var(--text,#111)">${P(item.price)}</b>?</div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" data-ans="no" style="padding:10px 16px;border-radius:10px;border:1px solid var(--border,#ddd);background:transparent;color:var(--text,#111);cursor:pointer">Cancel</button>
+          <button type="button" data-ans="yes" style="padding:10px 16px;border-radius:10px;border:0;background:var(--accent,#7c5cff);color:#fff;font-weight:600;cursor:pointer">Yes, buy now</button>
+        </div>
+      </div>`;
+    o.addEventListener('click', e => {
+      const a = e.target && e.target.dataset ? e.target.dataset.ans : null;
+      if (a === 'yes' || a === 'no') { o.remove(); resolve(a === 'yes'); }
+    });
+    document.body.appendChild(o);
+  });
+}
 async function buyExternal(id) {
   const item = extMarketCache[id];
   if (!item || !item.inStock) return;
   if (!token) { showToast('Please log in to buy', 'err'); setTimeout(() => { location.href = '/login'; }, 900); return; }
-  if (!confirm(`Buy "${item.title}" for ${P(item.price)}?`)) return;
+  if (!(await askBuyConfirm(item))) return;
   try {
     const r = await fetch('/api/' + item.market + '/buy', {
       method: 'POST', cache: 'no-store',
