@@ -1627,6 +1627,79 @@ PA.register(app, { mongoose, anyAdminAuth });
 require('./lib/market2').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor });
 // Marketplace 3 (Sujan Department reseller API) - see lib/market3.js
 require('./lib/market3').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor });
+// Admin: every marketplace order (Marketplace 2, 3, 4) in one list, each tagged with the provider that fulfilled it.
+// Optional ?provider=market2|market3|market4 filters to one marketplace.
+app.get('/api/admin/marketplace/orders', anyAdminAuth, async (req, res) => {
+  try {
+    const want = String(req.query.provider || '');
+    const MODEL = { market2: 'Market2Order', market3: 'Market3Order', market4: 'Market4Order' };
+    const NAME = { market2: 'Marketplace 2', market3: 'Marketplace 3', market4: 'Marketplace 4' };
+    // Orders placed before the provider was recorded: market4 was NovaSolution before the Lucy Lynx switch.
+    const FALLBACK = { market2: 'Rakib Socials', market3: 'Sujan Department', market4: 'NovaSolution (before switch)' };
+    const out = [];
+    for (const m of Object.keys(MODEL)) {
+      if (want && want !== m) continue;
+      const Model = mongoose.models[MODEL[m]];
+      if (!Model) continue;
+      const rows = await Model.find({}).sort({ createdAt: -1 }).limit(300).select('-keys').lean();
+      for (const o of rows) {
+        out.push({ id: String(o._id), market: m, marketplace: NAME[m], supplier: o.supplier || FALLBACK[m],
+          userEmail: o.userEmail || '', title: o.title || o.productName || '', quantity: o.quantity || 1,
+          sellTotal: o.sellTotal || 0, costTotal: o.costTotal || 0, profit: o.profit || 0,
+          status: o.status || '', note: o.note || '', createdAt: o.createdAt });
+      }
+    }
+    out.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    res.json({ orders: out.slice(0, 300) });
+  } catch (e) { res.status(500).json({ error: 'Could not load marketplace orders: ' + e.message }); }
+});
+// Customer: one list of every product from Marketplace 2, 3 and 4, each with its category.
+// Each product carries market + productRef, so the page buys it from the right marketplace.
+// Marketplace 2/3/4 are read from the saved lists in the database; no supplier is called here.
+// How many times each Marketplace 2-4 product has been bought (all orders), cached for 60 seconds.
+let soldCountCache = { at: 0, map: {} };
+async function marketSoldCounts() {
+  if (Date.now() - soldCountCache.at < 60000) return soldCountCache.map;
+  const map = {};
+  for (const [m, name] of [['market2', 'Market2Order'], ['market3', 'Market3Order'], ['market4', 'Market4Order']]) {
+    const Model = mongoose.models[name];
+    if (!Model) continue;
+    const rows = await Model.aggregate([{ $group: { _id: '$productId', n: { $sum: { $ifNull: ['$quantity', 1] } } } }]);
+    map[m] = {};
+    rows.forEach(r => { map[m][String(r._id)] = r.n; });
+  }
+  soldCountCache = { at: Date.now(), map };
+  return map;
+}
+app.get('/api/marketplace/products', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const SOURCES = [
+    { market: 'market2', marketplace: 'Marketplace 2', supplier: 'Rakib Socials', fn: 'publicList2' },
+    { market: 'market3', marketplace: 'Marketplace 3', supplier: 'Sujan Department', fn: 'publicList3' },
+    { market: 'market4', marketplace: 'Marketplace 4', supplier: 'Lucy Lynx Socials', fn: 'publicList4' }
+  ];
+  const failed = [];
+  const soldMap = await marketSoldCounts();
+  const parts = await Promise.all(SOURCES.map(async (s) => {
+    try {
+      const list = app.locals[s.fn] ? await app.locals[s.fn]() : [];
+      return list.map(p => ({
+        market: s.market, marketplace: s.marketplace, supplier: p.supplier || s.supplier,
+        productRef: s.market === 'market4' ? String(p.id) : p.productKey,
+        title: p.title, description: p.description || '', picture: p.picture || '',
+        category: p.category || 'Other', price: Number(p.price) || 0,
+        stock: Number(p.stock) || 0, inStock: !!p.inStock,
+        soldCount: ((soldMap[s.market] || {})[String(p.rawId)]) || 0
+      }));
+    } catch (e) { failed.push(s.marketplace); return []; }
+  }));
+  const products = parts.flat().filter(p => p.price > 0);
+  products.sort((a, b) => a.category.localeCompare(b.category) || a.title.localeCompare(b.title));
+  res.json({ products, failed });
+});
+// The combined marketplace is now /marketplace. Older links to /marketplace-all go there.
+app.get('/marketplace-all', (req, res) => res.redirect(302, '/marketplace'));
+
 require('./lib/otp-suite')(app, { mongoose, User, Transaction, auth, anyAdminAuth });
 // Airtime / Data / Cable TV via VTUGATE - see lib/vtu.js
 require('./lib/vtu')({ app, mongoose, User, Transaction, auth, anyAdminAuth });
@@ -8817,9 +8890,10 @@ app.get('/virtual-account', (req, res) => res.redirect(301, '/deposit'));
 app.get('/active-number', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'active-number.html'))));
 app.get('/number-history', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'number-history.html'))));
 app.get('/order-status', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'order-status.html'))));
-app.get('/marketplace2', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'marketplace2.html'))));
-app.get('/marketplace3', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'marketplace3.html'))));
-app.get('/marketplace4', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'marketplace4.html'))));
+// Marketplace 2, 3 and 4 are now part of the one marketplace page. Old links go there.
+app.get('/marketplace2', (req, res) => res.redirect(302, '/marketplace'));
+app.get('/marketplace3', (req, res) => res.redirect(302, '/marketplace'));
+app.get('/marketplace4', (req, res) => res.redirect(302, '/marketplace'));
 app.get('/marketplace', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'marketplace.html'))));
 app.get('/tools', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'tools.html'))));
 // Friendly category deep links — /logs/whatsapp, /marketplace/gmail, /tools/vpn.
