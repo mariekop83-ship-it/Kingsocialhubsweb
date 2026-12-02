@@ -679,6 +679,22 @@ tr:hover td{background:rgba(255,255,255,.035)}
   <div class="sec-title">Airtime &amp; Data (VTU) — prices, markup &amp; orders</div>
   <div id="vtuAdmRoot">Loading…</div>
 </div>
+<div id="tab-mktorders" class="tab-panel">
+  <div class="sec">
+    <div class="sec-title">All marketplace orders — by provider</div>
+    <p style="opacity:.8;margin:6px 0 12px">Every order from Marketplace 2, 3 and 4 in one list. The Provider column shows who supplied the product, so you can trace a bad log back to its source.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <select id="mktProv" onchange="loadMktOrders()">
+        <option value="">All providers</option>
+        <option value="market2">Marketplace 2 — Rakib Socials</option>
+        <option value="market3">Marketplace 3 — Sujan Department</option>
+        <option value="market4">Marketplace 4 — Lucy Lynx Socials</option>
+      </select>
+      <button type="button" class="btn-primary" onclick="loadMktOrders()">Refresh</button>
+    </div>
+    <div id="mktOrdersBox" style="overflow-x:auto">Loading…</div>
+  </div>
+</div>
 <div id="tab-logs4" class="tab-panel">
       <div class="sec">
         <div class="sec-title"><svg class="icon i-settings" aria-hidden="true"><use href="#i-settings"/></svg> Marketplace 4 switch</div>
@@ -2926,6 +2942,7 @@ const ADMIN_NAV = [
     { tab:'logs2', icon:'i-plug', label:'Logs 2 (Marketplace 2)', owner:true, keywords:'nova novasolution marketplace manual switch prices stock' },
     { tab:'logs3', icon:'i-plug', label:'Logs 3 (Marketplace 3)', owner:true, keywords:'rakib rakibsocials marketplace three switch prices stock orders' },
     { tab:'logs4', icon:'i-plug', label:'Logs 4 (Marketplace 4)', owner:true, keywords:'marketplace four 4 sync switch prices stock orders' },
+    { tab:'mktorders', icon:'i-package', label:'All marketplace orders (by provider)', owner:true, keywords:'orders provider supplier rakib sujan lucy lynx nova which provider log issue all marketplace' },
     { tab:'n3adm', icon:'i-plug', label:'Buy Number 3', owner:true, keywords:'buy number 3 numbers sync services prices hide on off' },
     { tab:'kinglogos', icon:'i-zap', label:'Product logos', owner:true, keywords:'logo logos picture image facebook icon brand' },
     { tab:'numbers2', icon:'i-smartphone', label:'Server 2 — low SMS rate pools', owner:true },
@@ -3046,6 +3063,31 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdminDr
 renderAdminNav();
 
 // ── TABS ────────────────────────────────────────────────────────
+// All marketplace orders, tagged with the provider (uses /api/admin/marketplace/orders)
+async function loadMktOrders(){
+  const box=document.getElementById('mktOrdersBox'); if(!box) return;
+  const p=(document.getElementById('mktProv')||{}).value||'';
+  box.textContent='Loading…';
+  const e=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  try{
+    const d=await aFetch('/api/admin/marketplace/orders'+(p?('?provider='+encodeURIComponent(p)):''));
+    const rows=d.orders||[];
+    if(!rows.length){ box.textContent='No marketplace orders yet.'; return; }
+    box.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr>'+
+      ['Date','Provider','Marketplace','Product','Customer','Qty','Sold for','Status'].map(h=>'<th style="text-align:left;padding:6px;border-bottom:1px solid var(--border,#ddd)">'+h+'</th>').join('')+
+      '</tr></thead><tbody>'+rows.map(o=>'<tr>'+
+        '<td style="padding:6px;white-space:nowrap">'+e(new Date(o.createdAt).toLocaleString())+'</td>'+
+        '<td style="padding:6px"><b>'+e(o.supplier)+'</b></td>'+
+        '<td style="padding:6px">'+e(o.marketplace)+'</td>'+
+        '<td style="padding:6px">'+e(o.title)+'</td>'+
+        '<td style="padding:6px">'+e(o.userEmail)+'</td>'+
+        '<td style="padding:6px">'+e(o.quantity)+'</td>'+
+        '<td style="padding:6px">'+e(o.sellTotal)+'</td>'+
+        '<td style="padding:6px">'+e(o.status)+'</td>'+
+        '</tr>').join('')+'</tbody></table>';
+  }catch(err){ box.textContent='Could not load orders: '+err.message; }
+}
+
 function switchTab(name,el) {
   { const fr=document.querySelector('#tab-'+name+' iframe[data-src]'); if (fr && !fr.getAttribute('src')) fr.setAttribute('src', fr.getAttribute('data-src')); }
   document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
@@ -3066,6 +3108,7 @@ function switchTab(name,el) {
   if(name==='logs2') { m2LoadConfig(); m2LoadProducts(false); m2LoadBalance(); m2LoadOrders(); }
   if(name==='logs3')        { m3LoadConfig(); m3LoadProducts(false); m3LoadBalance(); m3LoadOrders(); }
   if(name==='logs4')        { m4LoadConfig(); m4LoadProducts(false); m4LoadBalance(); m4LoadOrders(); }
+  if(name==='mktorders')    { loadMktOrders(); }
   if(name==='n3adm')        { n3Load(); }
   if(name==='priceadj'&&window.kshPaLoad) kshPaLoad();
   if(name==='vtuadm'&&window.vtuAdmLoad) vtuAdmLoad();

@@ -21,28 +21,74 @@ function syncCategoryUrl(cat) {
   try { history.replaceState(null, '', url); } catch (e) {}
 }
 
+// Layout for the category sections: each category gets its own block, and the grid inside it wraps like the old one.
+(function () {
+  var s = document.createElement('style');
+  s.textContent = '.mkt-cat-block{grid-column:1/-1;display:block}' +
+    '.mkt-cat-head{font-weight:700;font-size:18px;margin:18px 0 8px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}' +
+    '.mkt-cat-head small{font-weight:400;opacity:.7;font-size:13px}' +
+    '.mkt-cat-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}' +
+    '@media (max-width:620px){.mkt-cat-cards{grid-template-columns:1fr;gap:14px}}' +
+    '.mkt-more{display:block;margin:14px auto 6px;padding:10px 18px;border-radius:10px;border:1px solid var(--border2,#2e2e42);background:var(--card,#131320);color:inherit;cursor:pointer}';
+  document.head.appendChild(s);
+})();
+
+const MKT_PAGE = 12;          // listings shown per category before "View more"
+let mktShown = {};            // category key -> how many are visible
+let mktSig = '';              // last filter state, so "View more" resets when filters change
+
+// Groups all listings by category, so Marketplace 1 and 2-4 items with the same category sit together.
+function renderGroupedMarket(items) {
+  const sig = [mktCategory, mktSearch, mktSort].join('|');
+  if (sig !== mktSig) { mktShown = {}; mktSig = sig; }
+  const groups = new Map();
+  items.forEach(it => {
+    const name = String(it.category || 'Other').trim() || 'Other';
+    const key = name.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { key, name, items: [] });
+    groups.get(key).items.push(it);
+  });
+  // Best-selling categories first (sum of purchases in each), then by name. Best sellers also lead inside each category.
+  groups.forEach(g => { g.score = g.items.reduce((s, it) => s + (Number(it.soldCount) || 0), 0); });
+  if (mktSort === 'default') groups.forEach(g => g.items.sort((a, b) => (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0)));
+  const ordered = [...groups.values()].sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
+  return ordered.map(g => {
+    const n = mktShown[g.key] || MKT_PAGE;
+    const shown = g.items.slice(0, n);
+    const left = g.items.length - shown.length;
+    return `<div class="mkt-cat-block">
+      <div class="mkt-cat-head">${esc(g.name)} <small>${g.items.length} listing${g.items.length === 1 ? '' : 's'}</small></div>
+      <div class="mkt-cat-cards">${shown.map(renderCard).join('')}</div>
+      ${left > 0 ? `<button type="button" class="mkt-more" data-mkt-key="${esc(g.key)}" onclick="mktShowMore(this.dataset.mktKey)">View more (${left} left)</button>` : ''}
+    </div>`;
+  }).join('');
+}
+function mktShowMore(key) {
+  mktShown[key] = (mktShown[key] || MKT_PAGE) + MKT_PAGE;
+  applyMarketFilters();
+}
+
 let mktCategory = 'all';
 let mktSearch = '';
 let mktSort = 'default';
 
 async function initMarketplacePage() {
-  // Check market status before attempting to load or render anything
-  try {
-    const s = await req('/api/market/status', 'GET', null, false);
-    if (s && s.market1Enabled === false) {
-      if (typeof showMarket1Maintenance === 'function') {
-        showMarket1Maintenance(s.maintenanceMessage);
-      }
-      return;
-    }
-  } catch (e) {}
+  // Marketplace 1 status and Marketplace 2-4 listings load at the same time, so every product shows in one grid.
+  const extP = loadExternalMarket();
+  const statusP = req('/api/market/status', 'GET', null, false).catch(() => null);
+  const [s] = await Promise.all([statusP, extP]);
+  if (s && s.market1Enabled === false) {
+    if (typeof showMarket1Maintenance === 'function') showMarket1Maintenance(s.maintenanceMessage);
+    appendExternalMarketCards();
+    return;
+  }
 
   const wanted = wantedCategoryFromUrl();
   const ok = await loadMarket('all');
-  if (!ok) return; // If disabled / maintenance or failed, stop here so maintenance screen is preserved
+  if (!ok) { appendExternalMarketCards(); return; } // Marketplace 1 disabled or failed: still show Marketplace 2-4
 
   if (wanted) {
-    const match = [...new Set((allMarketLogs || []).map(i => i.category).filter(Boolean))]
+    const match = [...new Set([...(allMarketLogs || []), ...extMarketItems].map(i => i.category).filter(Boolean))]
       .find(c => c.toLowerCase() === wanted.toLowerCase() || catSlug(c) === catSlug(wanted));
     if (match) {
       mktCategory = match;
@@ -61,7 +107,7 @@ async function initMarketplacePage() {
 function renderMktChips() {
   const box = document.getElementById('mktChips');
   if (!box) return;
-  const cats = [...new Set((allMarketLogs || []).map(i => i.category).filter(Boolean))].sort();
+  const cats = [...new Set([...(allMarketLogs || []), ...extMarketItems].map(i => i.category).filter(Boolean))].sort();
   box.innerHTML = [['all', 'All'], ...cats.map(c => [c, c])]
     .map(([val, label]) =>
       `<button type="button" class="mkt-chip${val === mktCategory ? ' active' : ''}" data-chip="${esc(val)}" onclick="pickMktChip('${esc(String(val)).replace(/'/g, "\\'")}')">${esc(label)}</button>`)
@@ -132,7 +178,8 @@ function mktRelevance(item) {
 }
 
 function applyMarketFilters() {
-  let items = (allMarketLogs || []).slice();
+  // Marketplace 1 listings first, then Marketplace 2-4 listings, all in the same grid.
+  let items = [...(allMarketLogs || []), ...(extMarketItems || [])];
 
   if (mktCategory !== 'all') items = items.filter(i => i.category === mktCategory);
   if (mktSearch) {
@@ -144,12 +191,12 @@ function applyMarketFilters() {
   }
   else if (mktSort === 'price-asc') items.sort((a, b) => (a.priceFrom ?? a.price ?? 0) - (b.priceFrom ?? b.price ?? 0));
   else if (mktSort === 'price-desc') items.sort((a, b) => (b.priceFrom ?? b.price ?? 0) - (a.priceFrom ?? a.price ?? 0));
-  else if (mktSort === 'newest') items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  else if (mktSort === 'newest') items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
   const grid = document.getElementById('marketGrid');
-  const total = (allMarketLogs || []).length;
+  const total = (allMarketLogs || []).length + (extMarketItems || []).length;
   try {
-    grid.innerHTML = items.length ? items.map(renderCard).join('') : '<div class="no-items">No listings match your search</div>';
+    grid.innerHTML = items.length ? renderGroupedMarket(items) : '<div class="no-items">No listings match your search</div>';
   } catch (e) {
     // A bad field on one specific listing shouldn't take the whole grid down with it — this at
     // least shows something explicit instead of leaving whatever was on screen before, or an

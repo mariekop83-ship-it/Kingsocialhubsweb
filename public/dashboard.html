@@ -730,11 +730,6 @@
 <!-- KSH-MARKETS -->
 <script>
 (function(){
-  var MK=[
-    {n:'Marketplace 1',u:'/api/logs?type=log',p:'/marketplace'},
-    {n:'Marketplace 2',u:'/api/market2/products',p:'/marketplace2'},
-    {n:'Marketplace 3',u:'/api/market3/products',p:'/marketplace3'}
-  ];
   var t=null;try{t=localStorage.getItem('ksl_token');}catch(e){}
   function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function toArr(x){
@@ -747,26 +742,28 @@
     var p=i.picture||i.image||i.img||i.thumbnail||(Array.isArray(i.images)?i.images[0]:'')||'';
     return (typeof p==='string'&&(p.indexOf('http')===0||p.charAt(0)==='/'))?p:'';
   }
-  function card(i,page){
+  function card(i){
     var p=(i.priceFrom!=null?i.priceFrom:i.price),im=pic(i),title=i.title||i.name||'Item';
-    return '<a class="ksh-mk-item" href="'+page+'">'+(im?'<img loading="lazy" alt="" src="'+esc(im)+'">':'<div class="ksh-mk-ph">&#128717;</div>')+'<b>'+esc(title)+'</b><span>'+(p!=null&&!isNaN(Number(p))?'&#8358;'+Number(p).toLocaleString('en-NG'):'View')+'</span></a>';
+    return '<a class="ksh-mk-item" href="'+esc(i.href)+'">'+(im?'<img loading="lazy" alt="" src="'+esc(im)+'">':'<div class="ksh-mk-ph">&#128717;</div>')+'<b>'+esc(title)+'</b><span>'+(p!=null&&!isNaN(Number(p))?'&#8358;'+Number(p).toLocaleString('en-NG'):'View')+'</span></a>';
   }
   var a=document.querySelector('.dsh-svc-item');
   var host=a?(a.parentElement.closest('.dsh-card')||a.parentElement):null;
-  var last=host;
-  MK.forEach(function(m){
-    var sec=document.createElement('section');
-    sec.className='dsh-card';
-    sec.innerHTML='<div class="dsh-card-head"><span class="dsh-card-title">'+m.n+'</span><a class="ksh-seeall" href="'+m.p+'">See all &rsaquo;</a></div><div class="ksh-mk-list"><div class="ksh-mk-empty">Loading&hellip;</div></div>';
-    if(last&&last.parentNode){last.parentNode.insertBefore(sec,last.nextSibling);last=sec;}else{document.body.appendChild(sec);}
-    var list=sec.querySelector('.ksh-mk-list');
-    fetch(m.u,{headers:t?{Authorization:'Bearer '+t}:{}}).then(function(r){return r.ok?r.json():[];}).then(function(x){
-      var arr=toArr(x),items=arr.filter(good);
-      if(!items.length)items=arr;
-      items=items.slice(0,8);
-      list.innerHTML=items.length?items.map(function(i){return card(i,m.p);}).join(''):'<div class="ksh-mk-empty">No items yet. Tap See all.</div>';
-    }).catch(function(){list.innerHTML='<div class="ksh-mk-empty">Could not load items. Tap See all.</div>';});
-  });
+  // One marketplace preview: a few listings from Marketplace 1 and 2-4, with "See all" going to the combined marketplace.
+  var sec=document.createElement('section');
+  sec.className='dsh-card';
+  sec.innerHTML='<div class="dsh-card-head"><span class="dsh-card-title">Marketplace</span><a class="ksh-seeall" href="/marketplace">See all &rsaquo;</a></div><div class="ksh-mk-list"><div class="ksh-mk-empty">Loading&hellip;</div></div>';
+  if(host&&host.parentNode){host.parentNode.insertBefore(sec,host.nextSibling);}else{document.body.appendChild(sec);}
+  var list=sec.querySelector('.ksh-mk-list');
+  var m1=fetch('/api/logs?type=log',{headers:t?{Authorization:'Bearer '+t}:{}}).then(function(r){return r.ok?r.json():[];}).then(function(x){
+    return toArr(x).filter(good).map(function(i){return {title:i.title||i.name||'Item',picture:pic(i),price:(i.priceFrom!=null?i.priceFrom:i.price),inStock:true,href:'/marketplace?item='+encodeURIComponent(i._id||'')};});
+  }).catch(function(){return [];});
+  var ext=fetch('/api/marketplace/products',{cache:'no-store'}).then(function(r){return r.ok?r.json():{products:[]};}).then(function(d){
+    return (d.products||[]).map(function(p){return {title:p.title,picture:p.picture,price:p.price,inStock:p.inStock,href:'/marketplace'};});
+  }).catch(function(){return [];});
+  Promise.all([m1,ext]).then(function(res){
+    var items=res[0].concat(res[1]).filter(function(i){return i.inStock!==false;}).slice(0,6);
+    list.innerHTML=items.length?items.map(function(i){return card(i);}).join(''):'<div class="ksh-mk-empty">No items yet. Tap See all.</div>';
+  }).catch(function(){list.innerHTML='<div class="ksh-mk-empty">Could not load items. Tap See all.</div>';});
   // hide the contact card if it only holds contact links
   document.querySelectorAll('.dsh-contact-item').forEach(function(c){
     var box=c.closest('.dsh-card,section');

@@ -1167,6 +1167,8 @@ function showPage(p, opts) {
 }
 function showPageReal(p, opts) {
   opts = opts || {};
+  // Marketplace 2, 3 and 4 are now part of the one marketplace page (/marketplace); links to them land there.
+  if (p === 'market2' || p === 'market3' || p === 'market4') { window.location.href = '/marketplace'; return; }
   // The old embedded #page-home fragment is retired — every logged-in visitor's "Home" now
   // means the real dashboard. This is the single choke point every Home link/button goes
   // through (nav-brand, nav-link, bottom tab, or any other showPage('home') call), so fixing
@@ -1779,6 +1781,8 @@ async function loadMarket(catFilter) {
       return false;
     }
     allMarketLogs = await req('/api/logs?type=log','GET',null,true);
+    // On the marketplace page, Marketplace 1 and 2-4 listings share one grid, so let applyMarketFilters draw it.
+    if (document.getElementById('mktResultCount') && typeof applyMarketFilters === 'function') { applyMarketFilters(); return true; }
     const filtered = catFilter==='all' ? allMarketLogs : allMarketLogs.filter(l=>l.category===catFilter);
     grid.innerHTML = filtered.length ? filtered.map(renderCard).join('') : '<div class="no-items">No listings in this category</div>';
     return true;
@@ -1832,7 +1836,109 @@ async function notifyRestock(logId, btn) {
     showToast(e.message || 'Failed to save', 'err');
   }
 }
+// ── Marketplace 2, 3 and 4 listings (shown in the same grid as Marketplace 1) ──
+let extMarketItems = [];
+const extMarketCache = {};
+async function loadExternalMarket() {
+  try {
+    const r = await fetch('/api/marketplace/products', { cache: 'no-store' });
+    const d = await r.json();
+    const list = Array.isArray(d.products) ? d.products : [];
+    Object.keys(extMarketCache).forEach(k => delete extMarketCache[k]);
+    extMarketItems = list.map((p, i) => {
+      const item = {
+        isExternal: true, _id: 'ext-' + p.market + '-' + i, market: p.market, marketplace: p.marketplace,
+        supplier: p.supplier, productRef: p.productRef, title: p.title, description: p.description || '',
+        picture: p.picture || '', category: p.category || 'Other', price: p.price,
+        stock: p.stock, inStock: !!p.inStock, createdAt: '', soldCount: Number(p.soldCount) || 0
+      };
+      extMarketCache[item._id] = item;
+      return item;
+    });
+    // Add any categories that only exist in Marketplace 2-4 to the category dropdown.
+    const menu = document.getElementById('catDropdownMenu');
+    if (menu) {
+      const have = new Set([...menu.querySelectorAll('.cat-opt')].map(b => b.dataset.cat));
+      [...new Set(extMarketItems.map(i => i.category))].forEach(c => {
+        if (have.has(c)) return;
+        const b = document.createElement('button');
+        b.className = 'cat-opt'; b.dataset.cat = c; b.textContent = c;
+        b.onclick = function () { if (typeof filterMarket === 'function') filterMarket(c, this); };
+        menu.appendChild(b);
+      });
+    }
+    return d.failed || [];
+  } catch (e) {
+    extMarketItems = [];
+    return [];
+  }
+}
+// Adds only the Marketplace 2-4 cards, used when Marketplace 1 is down or failed to load.
+function appendExternalMarketCards() {
+  const grid = document.getElementById('marketGrid');
+  if (grid && extMarketItems.length) grid.insertAdjacentHTML('beforeend', extMarketItems.map(renderExtCard).join(''));
+}
+function renderExtCard(item) {
+  const soldOut = !item.inStock;
+  const img = item.picture
+    ? `<div class="prod-img"><img src="${esc(item.picture)}" alt="${esc(item.title)}" loading="lazy"></div>`
+    : `<div class="prod-img-ph"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg></div>`;
+  return `<div class="prod-card-wrap">
+    <div class="prod-card">
+      ${img}
+      <div class="prod-body">
+        <div class="prod-cat">${esc(item.category)}</div>
+        <div class="prod-title">${esc(item.title)}</div>
+        <div class="prod-desc">${esc(item.description)}</div>
+        <div class="prod-footer">
+          <div class="prod-price">${soldOut ? '<span style="color:var(--red)">Sold Out</span>' : P(item.price)}</div>
+          <div class="prod-meta">${soldOut ? '' : `<div class="prod-qty">${Number(item.stock) || 0} in stock</div>`}</div>
+        </div>
+        <button class="prod-select-btn" ${soldOut ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''} onclick="buyExternal('${item._id}')">${soldOut ? 'Sold Out' : 'Buy now'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+async function buyExternal(id) {
+  const item = extMarketCache[id];
+  if (!item || !item.inStock) return;
+  if (!token) { showToast('Please log in to buy', 'err'); setTimeout(() => { location.href = '/login'; }, 900); return; }
+  if (!confirm(`Buy "${item.title}" for ${P(item.price)}?`)) return;
+  try {
+    const r = await fetch('/api/' + item.market + '/buy', {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ productId: item.productRef, quantity: 1, clientRef: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r' + Date.now()) })
+    });
+    let d = {}; try { d = await r.json(); } catch (e) { d = {}; }
+    if (r.status === 401) { showToast('Your session ended. Please log in again.', 'err'); return; }
+    if (!r.ok) { showToast(d.error || 'Could not complete this purchase. Nothing was charged.', 'err'); return; }
+    if (Array.isArray(d.keys) && d.keys.length) showExternalKeys(item.title, d.keys);
+    else showToast('Order placed. Find it in My Orders.');
+    // Refresh stock and redraw the grid.
+    await loadExternalMarket();
+    if (typeof applyMarketFilters === 'function') applyMarketFilters();
+  } catch (e) {
+    showToast('Connection problem. Check My Orders before buying again.', 'err');
+  }
+}
+function showExternalKeys(title, keys) {
+  const o = document.createElement('div');
+  o.className = 'review-expand-modal';
+  o.innerHTML = `<div class="rem-overlay" onclick="this.parentElement.remove()"></div>
+    <div class="rem-box">
+      <button class="rem-close" onclick="this.parentElement.parentElement.remove()"><svg class="icon i-x" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <div class="rem-header"><div>Your purchase: ${esc(title)}</div></div>
+      <div class="rem-content">
+        <p style="font-size:13px;opacity:.8">Save these now. They are also kept in My Orders.</p>
+        <pre style="white-space:pre-wrap;word-break:break-all;background:var(--bg2);padding:10px;border-radius:8px">${esc(keys.join('\n'))}</pre>
+      </div>
+    </div>`;
+  document.body.appendChild(o);
+}
+
 function renderCard(item) {
+  if (item.isExternal) return renderExtCard(item);
   const isTool=item.type==='tool';
   const isFolder=item.listingType==='folder';
   const soldOut = !!item.soldOut; // computed server-side for both folder and stock-counter listings
