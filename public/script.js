@@ -1894,37 +1894,47 @@ function renderExtCard(item) {
           <div class="prod-price">${soldOut ? '<span style="color:var(--red)">Sold Out</span>' : P(item.price)}</div>
           <div class="prod-meta">${soldOut ? '' : `<div class="prod-qty">${Number(item.stock) || 0} in stock</div>`}</div>
         </div>
-        <button class="prod-select-btn" ${soldOut ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''} onclick="buyExternal('${item._id}')">${soldOut ? 'Sold Out' : 'Buy now'}</button>
+        <button class="prod-select-btn" ${soldOut ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''} onclick="openExtModal('${item._id}')">${soldOut ? 'Sold Out' : 'Buy now'}</button>
       </div>
     </div>
   </div>`;
 }
-// Site-styled "are you sure?" banner. Resolves true only when the buyer clicks "Yes, buy now".
-function askBuyConfirm(item) {
-  return new Promise(resolve => {
-    const o = document.createElement('div');
-    o.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
-    o.innerHTML = `<div data-ans="no" style="position:absolute;inset:0;background:rgba(0,0,0,.55)"></div>
-      <div role="dialog" aria-modal="true" style="position:relative;max-width:380px;width:100%;background:var(--card,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-radius:16px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3)">
-        <div style="font-size:18px;font-weight:700;margin-bottom:8px">Confirm purchase</div>
-        <div style="font-size:14px;color:var(--muted,#666);margin-bottom:18px">Are you sure you want to buy <b style="color:var(--text,#111)">${esc(item.title)}</b> for <b style="color:var(--text,#111)">${P(item.price)}</b>?</div>
-        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-          <button type="button" data-ans="no" style="padding:10px 16px;border-radius:10px;border:1px solid var(--border,#ddd);background:transparent;color:var(--text,#111);cursor:pointer">Cancel</button>
-          <button type="button" data-ans="yes" style="padding:10px 16px;border-radius:10px;border:0;background:var(--accent,#7c5cff);color:#fff;font-weight:600;cursor:pointer">Yes, buy now</button>
-        </div>
+// Opens the same product page as admin-added listings (picture, description, price, Buy Now).
+async function openExtModal(id) {
+  const item = extMarketCache[id];
+  if (!item) return;
+  const overlay = document.getElementById('itemModal');
+  const body = document.getElementById('modalBody');
+  overlay.classList.add('open');
+  const soldOut = !item.inStock;
+  const imgHtml = item.picture ? `<img class="m-img" src="${esc(item.picture)}" alt="${esc(item.title)}" onerror="this.style.display='none'"/>` : '';
+  let actionHtml;
+  if (!token) {
+    actionHtml = `<button class="m-buy-btn" onclick="closeModal();showPage('login')">Login to Buy</button>`;
+  } else if (soldOut) {
+    actionHtml = `<button class="m-buy-btn" disabled style="opacity:.5;cursor:not-allowed">Sold Out</button>`;
+  } else {
+    actionHtml = `<button class="m-buy-btn" id="mbuyBtn" onclick="buyExternal('${id}')">Buy Now — ${P(item.price)}</button>
+      <div class="m-bal-note">Your balance: ${P2(currentUser?.balance || 0)}
+        ${(currentUser?.balance || 0) < item.price ? ` — <a href="#" onclick="closeModal();showPage('deposit')" style="color:var(--gold)">Deposit funds</a>` : ''}
       </div>`;
-    o.addEventListener('click', e => {
-      const a = e.target && e.target.dataset ? e.target.dataset.ans : null;
-      if (a === 'yes' || a === 'no') { o.remove(); resolve(a === 'yes'); }
-    });
-    document.body.appendChild(o);
-  });
+  }
+  body.innerHTML = `${imgHtml}<div class="m-body">
+      <div class="m-cat">${esc(item.category)}</div>
+      <div class="m-title">${esc(item.title)}</div>
+      <div class="m-desc">${esc(item.description)}</div>
+      <div class="m-price">${P(item.price)}</div>
+      <div class="m-meta-row">${soldOut ? '' : `<div class="m-qty">${Number(item.stock) || 0} available</div>`}</div>
+      ${actionHtml}
+    </div>`;
 }
 async function buyExternal(id) {
   const item = extMarketCache[id];
   if (!item || !item.inStock) return;
   if (!token) { showToast('Please log in to buy', 'err'); setTimeout(() => { location.href = '/login'; }, 900); return; }
-  if (!(await askBuyConfirm(item))) return;
+  if (!await kslConfirm(`Are you ready to make this purchase? ${P(item.price)} will be deducted from your wallet.`)) return;
+  const buyBtn = document.getElementById('mbuyBtn');
+  if (buyBtn) { buyBtn.disabled = true; buyBtn.textContent = 'Processing...'; }
   try {
     const r = await fetch('/api/' + item.market + '/buy', {
       method: 'POST', cache: 'no-store',
@@ -1932,14 +1942,22 @@ async function buyExternal(id) {
       body: JSON.stringify({ productId: item.productRef, quantity: 1, clientRef: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r' + Date.now()) })
     });
     let d = {}; try { d = await r.json(); } catch (e) { d = {}; }
-    if (r.status === 401) { showToast('Your session ended. Please log in again.', 'err'); return; }
-    if (!r.ok) { showToast(d.error || 'Could not complete this purchase. Nothing was charged.', 'err'); return; }
+    const resetBtn = () => { if (buyBtn) { buyBtn.disabled = false; buyBtn.textContent = 'Buy Now'; } };
+    if (r.status === 401) { resetBtn(); showToast('Your session ended. Please log in again.', 'err'); return; }
+    if (!r.ok) { resetBtn(); showToast(d.error || 'Could not complete this purchase. Nothing was charged.', 'err'); return; }
+    if (typeof d.newBalance === 'number' && currentUser) {
+      currentUser.balance = d.newBalance;
+      try { localStorage.setItem('ksl_user', JSON.stringify(currentUser)); } catch (e) {}
+      updateNav();
+    }
+    closeModal();
     if (Array.isArray(d.keys) && d.keys.length) showExternalKeys(item.title, d.keys);
     else showToast('Order placed. Find it in My Orders.');
     // Refresh stock and redraw the grid.
     await loadExternalMarket();
     if (typeof applyMarketFilters === 'function') applyMarketFilters();
   } catch (e) {
+    if (buyBtn) { buyBtn.disabled = false; buyBtn.textContent = 'Buy Now'; }
     showToast('Connection problem. Check My Orders before buying again.', 'err');
   }
 }
