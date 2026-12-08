@@ -724,16 +724,40 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div id="m4Attention" style="overflow-x:auto"></div>
       </div>
       <div class="sec">
-        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 4 — AccsZone products</div>
-        <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
-          Every product from the API shows here, including new ones. Synced products appear automatically using the default markup until you set a custom price. Disable a product to hide it.
-          "API cost" is what the provider charges you; profit = your price − API cost.</div>
+        <div class="sec-title">💵 Dollar rate (₦ per $1)</div>
+        <div class="info-box">One rate for everything priced in dollars: Grizzly SMS numbers, Marketplace 4 (AccsZone) and boosting. Change it here and every dollar-priced product updates straight away.</div>
         <div class="form-row">
-          <div class="fg"><input type="text" id="m4Search" placeholder="Search products…" oninput="m4Render()"/></div>
-          <div class="fg"><select id="m4Filter" onchange="m4Render()"><option value="">All products</option><option value="priced">Live (priced)</option><option value="unpriced">Not priced yet</option><option value="instock">In stock</option></select></div>
-          <div class="fg"><button class="btn-sm" type="button" onclick="m4LoadProducts(true)">Refresh from API</button></div>
+          <div class="fg"><label>Current rate</label><div id="drNow" style="font-size:22px;font-weight:800">Loading…</div></div>
+          <div class="fg"><label>New rate (₦ for $1)</label><input type="number" id="drInput" min="1" step="1" placeholder="e.g. 1650"/></div>
+          <div class="fg"><label>&nbsp;</label><button class="btn-gold" type="button" onclick="drSave()" style="width:100%">Save rate</button></div>
+          <div class="fg"><label>&nbsp;</label><button class="btn-sm" type="button" onclick="drRefreshLive()" style="width:100%">Update from live market now</button></div>
         </div>
-        <div id="m4Products" style="overflow-x:auto">Loading…</div>
+        <div class="info-box" id="drMeta"></div>
+      </div>
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 4 — categories</div>
+        <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
+          Pick a category to set its markup. Example: <b>Facebook +₦500</b> means every Facebook account sells at its API cost plus ₦500. A product with its own price keeps that price. “Reset” puts a category back on the default markup.</div>
+        <div class="info-box" id="m4CatDefault"></div>
+        <div class="form-row">
+          <div class="fg"><button class="btn-sm" type="button" onclick="m4LoadCategories(true)">Refresh from API</button></div>
+        </div>
+        <div id="m4Cats">Loading…</div>
+      </div>
+      <div class="sec" id="m4CatPanel" style="display:none">
+        <div class="sec-title" id="m4CatTitle"></div>
+        <div class="form-row">
+          <div class="fg"><label>Markup for this category (₦ added to the API cost)</label><input type="number" id="m4CatMarkup" min="0" step="1" placeholder="e.g. 500"/></div>
+          <div class="fg"><label>&nbsp;</label><button class="btn-gold" type="button" onclick="m4SaveCatMarkup()" style="width:100%">Save markup</button></div>
+          <div class="fg"><label>&nbsp;</label><button class="btn-sm" type="button" onclick="m4ResetCatMarkup()" style="width:100%;background:var(--red)">Reset to default</button></div>
+          <div class="fg"><label>&nbsp;</label><button class="btn-sm" type="button" onclick="m4CloseCat()" style="width:100%">← All categories</button></div>
+        </div>
+        <div class="form-row">
+          <div class="fg"><input type="text" id="m4Search" placeholder="Search products in this category…" oninput="m4ResetCatList()"/></div>
+          <div class="fg"><select id="m4Filter" onchange="m4ResetCatList()"><option value="">All products</option><option value="priced">Live (priced)</option><option value="unpriced">Not priced yet</option><option value="instock">In stock</option></select></div>
+        </div>
+        <div id="m4Products" style="overflow-x:auto"></div>
+        <div id="m4MoreBox"></div>
       </div>
       <div class="sec">
         <div class="sec-title"><svg class="icon i-bar-chart" aria-hidden="true"><use href="#i-bar-chart"/></svg> Marketplace 4 sales &amp; profit</div>
@@ -3107,7 +3131,7 @@ function switchTab(name,el) {
   if(name==='otp2'&&window.scLoad)scLoad(); if(name==='boost2adm'&&window.kshB2Load)kshB2Load(); if(name==='tutorialsadm'&&window.kshTutLoad)kshTutLoad(); if(name==='tutlib'&&window.tlLoad)tlLoad(); if(name==='websitesadm'&&window.wsLoad)wsLoad(); if(name==='ticksadm'&&window.tkLoad)tkLoad();
   if(name==='logs2') { m2LoadConfig(); m2LoadProducts(false); m2LoadBalance(); m2LoadOrders(); }
   if(name==='logs3')        { m3LoadConfig(); m3LoadProducts(false); m3LoadBalance(); m3LoadOrders(); }
-  if(name==='logs4')        { m4LoadConfig(); m4LoadProducts(false); m4LoadBalance(); m4LoadOrders(); }
+  if(name==='logs4')        { drLoad(); m4LoadConfig(); m4LoadCategories(false); m4LoadBalance(); m4LoadOrders(); }
   if(name==='mktorders')    { loadMktOrders(); }
   if(name==='n3adm')        { n3Load(); }
   if(name==='priceadj'&&window.kshPaLoad) kshPaLoad();
@@ -7632,7 +7656,7 @@ async function refundOtpSuiteOrder(){const id=prompt('Paste the SMS-COOL order I
   closeNow(); /* start with the menu closed */
 })();
 </script>
-<script src="/js/admin-king.js?v=2"></script>
+<script src="/js/admin-king.js?v=3"></script>
 <script src="/js/admin-vtu.js?v=1"></script>
 </body>
 </html>
