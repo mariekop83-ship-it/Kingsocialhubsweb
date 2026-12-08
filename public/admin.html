@@ -688,7 +688,7 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <option value="">All providers</option>
         <option value="market2">Marketplace 2 — Rakib Socials</option>
         <option value="market3">Marketplace 3 — Sujan Department</option>
-        <option value="market4">Marketplace 4 — Lucy Lynx Socials</option>
+        <option value="market4">Marketplace 4 — AccsZone</option>
       </select>
       <button type="button" class="btn-primary" onclick="loadMktOrders()">Refresh</button>
     </div>
@@ -699,14 +699,14 @@ tr:hover td{background:rgba(255,255,255,.035)}
       <div class="sec">
         <div class="sec-title"><svg class="icon i-settings" aria-hidden="true"><use href="#i-settings"/></svg> Marketplace 4 switch</div>
         <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
-          Marketplace 4 is powered by the provider. When it is disabled, customers see a maintenance screen and cannot buy.</div>
+          Marketplace 4 is powered by AccsZone (accszone.com). When it is disabled, customers see a maintenance screen and cannot buy.</div>
         <div class="form-row">
           <div class="fg"><label>Marketplace 4</label>
             <button class="btn-gold" type="button" id="m4Btn" onclick="m4Toggle()" style="width:100%">…</button></div>
         </div>
         <div class="form-row">
-          <div class="fg" style="flex:2"><label>Provider API URL</label><input type="url" id="m4BaseUrl" placeholder="https://provider.example.com/api/v1"/></div>
-          <div class="fg" style="flex:2"><label>Provider API key (leave blank to keep current)</label><input type="password" id="m4ApiKey" autocomplete="new-password" placeholder="Enter API key securely"/></div>
+          <div class="fg" style="flex:2"><label>Provider API URL</label><input type="url" id="m4BaseUrl" placeholder="https://accszone.com/api/v1"/></div>
+          <div class="fg" style="flex:2"><label>AccsZone API key, starts with acz_ (leave blank to keep current)</label><input type="password" id="m4ApiKey" autocomplete="new-password" placeholder="acz_..."/></div>
         </div>
         <div class="form-row">
           <div class="fg" style="flex:2"><label>Maintenance message</label><input type="text" id="m4Msg"/></div>
@@ -724,7 +724,7 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div id="m4Attention" style="overflow-x:auto"></div>
       </div>
       <div class="sec">
-        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 4 — the provider products</div>
+        <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 4 — AccsZone products</div>
         <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
           Every product from the API shows here, including new ones. Synced products appear automatically using the default markup until you set a custom price. Disable a product to hide it.
           "API cost" is what the provider charges you; profit = your price − API cost.</div>
@@ -2942,7 +2942,7 @@ const ADMIN_NAV = [
     { tab:'logs2', icon:'i-plug', label:'Logs 2 (Marketplace 2)', owner:true, keywords:'nova novasolution marketplace manual switch prices stock' },
     { tab:'logs3', icon:'i-plug', label:'Logs 3 (Marketplace 3)', owner:true, keywords:'rakib rakibsocials marketplace three switch prices stock orders' },
     { tab:'logs4', icon:'i-plug', label:'Logs 4 (Marketplace 4)', owner:true, keywords:'marketplace four 4 sync switch prices stock orders' },
-    { tab:'mktorders', icon:'i-package', label:'All marketplace orders (by provider)', owner:true, keywords:'orders provider supplier rakib sujan lucy lynx nova which provider log issue all marketplace' },
+    { tab:'mktorders', icon:'i-package', label:'All marketplace orders (by provider)', owner:true, keywords:'orders provider supplier rakib sujan accszone lucy lynx nova which provider log issue all marketplace' },
     { tab:'n3adm', icon:'i-plug', label:'Buy Number 3', owner:true, keywords:'buy number 3 numbers sync services prices hide on off' },
     { tab:'kinglogos', icon:'i-zap', label:'Product logos', owner:true, keywords:'logo logos picture image facebook icon brand' },
     { tab:'numbers2', icon:'i-smartphone', label:'Server 2 — low SMS rate pools', owner:true },
