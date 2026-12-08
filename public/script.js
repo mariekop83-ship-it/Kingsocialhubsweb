@@ -1907,6 +1907,7 @@ async function openExtModal(id) {
   const body = document.getElementById('modalBody');
   overlay.classList.add('open');
   const soldOut = !item.inStock;
+  const qty = Math.max(1, Math.min(Number(item.stock) || 1, 100, Number((window.__extQty || {})[id]) || 1));
   const imgHtml = item.picture ? `<img class="m-img" src="${esc(item.picture)}" alt="${esc(item.title)}" onerror="this.style.display='none'"/>` : '';
   let actionHtml;
   if (!token) {
@@ -1914,9 +1915,9 @@ async function openExtModal(id) {
   } else if (soldOut) {
     actionHtml = `<button class="m-buy-btn" disabled style="opacity:.5;cursor:not-allowed">Sold Out</button>`;
   } else {
-    actionHtml = `<button class="m-buy-btn" id="mbuyBtn" onclick="buyExternal('${id}')">Buy Now — ${P(item.price)}</button>
+    actionHtml = `<button class="m-buy-btn" id="mbuyBtn" onclick="buyExternal('${id}')">Buy Now — ${qty > 1 ? qty + ' × ' + P(item.price) + ' = ' : ''}${P(item.price * qty)}</button>
       <div class="m-bal-note">Your balance: ${P2(currentUser?.balance || 0)}
-        ${(currentUser?.balance || 0) < item.price ? ` — <a href="#" onclick="closeModal();showPage('deposit')" style="color:var(--gold)">Deposit funds</a>` : ''}
+        ${(currentUser?.balance || 0) < item.price * qty ? ` — <a href="#" onclick="closeModal();showPage('deposit')" style="color:var(--gold)">Deposit funds</a>` : ''}
       </div>`;
   }
   body.innerHTML = `${imgHtml}<div class="m-body">
@@ -1932,14 +1933,15 @@ async function buyExternal(id) {
   const item = extMarketCache[id];
   if (!item || !item.inStock) return;
   if (!token) { showToast('Please log in to buy', 'err'); setTimeout(() => { location.href = '/login'; }, 900); return; }
-  if (!await kslConfirm(`Are you ready to make this purchase? ${P(item.price)} will be deducted from your wallet.`)) return;
+  const qty = Math.max(1, Math.min(Number(item.stock) || 1, 100, Number((window.__extQty || {})[id]) || 1));
+  if (!await kslConfirm(`Are you ready to make this purchase? ${P(item.price * qty)} will be deducted from your wallet${qty > 1 ? ' for ' + qty + ' items' : ''}.`)) return;
   const buyBtn = document.getElementById('mbuyBtn');
   if (buyBtn) { buyBtn.disabled = true; buyBtn.textContent = 'Processing...'; }
   try {
     const r = await fetch('/api/' + item.market + '/buy', {
       method: 'POST', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ productId: item.productRef, quantity: 1, clientRef: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r' + Date.now()) })
+      body: JSON.stringify({ productId: item.productRef, quantity: qty, clientRef: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('r' + Date.now()) })
     });
     let d = {}; try { d = await r.json(); } catch (e) { d = {}; }
     const resetBtn = () => { if (buyBtn) { buyBtn.disabled = false; buyBtn.textContent = 'Buy Now'; } };

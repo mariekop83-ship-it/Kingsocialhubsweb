@@ -44,35 +44,19 @@ const MKT_PAGE = 12;          // listings shown per category before "View more"
 let mktShown = {};            // category key -> how many are visible
 let mktSig = '';              // last filter state, so "View more" resets when filters change
 
-// Groups all listings by category, so Marketplace 1 and 2-4 items with the same category sit together.
-function renderGroupedMarket(items) {
-  const sig = [mktCategory, mktSearch, mktSort].join('|');
-  if (sig !== mktSig) { mktShown = {}; mktSig = sig; }
-  const groups = new Map();
-  items.forEach(it => {
-    const name = String(it.category || 'Other').trim() || 'Other';
-    const key = name.toLowerCase();
-    if (!groups.has(key)) groups.set(key, { key, name, items: [] });
-    groups.get(key).items.push(it);
-  });
-  // Best-selling categories first (sum of purchases in each), then by name. Best sellers also lead inside each category.
-  groups.forEach(g => { g.score = g.items.reduce((s, it) => s + (Number(it.soldCount) || 0), 0); });
-  if (mktSort === 'default') groups.forEach(g => g.items.sort((a, b) => (Number(b.soldCount) || 0) - (Number(a.soldCount) || 0)));
-  const ordered = [...groups.values()].sort((a, b) => (b.score - a.score) || a.name.localeCompare(b.name));
-  return ordered.map(g => {
-    const n = mktShown[g.key] || MKT_PAGE;
-    const shown = g.items.slice(0, n);
-    const left = g.items.length - shown.length;
-    return `<div class="mkt-cat-block">
-      <div class="mkt-cat-head">${esc(g.name)} <small>${g.items.length} listing${g.items.length === 1 ? '' : 's'}</small></div>
-      <div class="mkt-cat-cards">${shown.map(renderCard).join('')}</div>
-      ${left > 0 ? `<button type="button" class="mkt-more" data-mkt-key="${esc(g.key)}" onclick="mktShowMore(this.dataset.mktKey)">View more (${left} left)</button>` : ''}
-    </div>`;
-  }).join('');
+// Turns every listing (Marketplace 1 + 2-4) into the shared row layout used on all marketplace pages.
+function mktNorm(it) {
+  if (it.isExternal) return { id: it._id, title: it.title, price: it.price, stock: it.stock, inStock: !!it.inStock, category: it.category || 'Other', picture: it.picture, sold: it.soldCount, raw: it };
+  const folder = it.listingType === 'folder';
+  const left = folder ? (Number(it.availableCount) || 0) : (it.maxPurchases > 0 ? Math.max(0, it.maxPurchases - (it.soldCount || 0)) : 100);
+  return { id: it._id, title: it.title, price: folder ? it.priceFrom : it.price, stock: left, inStock: !it.soldOut, category: it.category || 'Other', picture: it.picture, sold: it.soldCount, noQty: true, raw: it };
 }
-function mktShowMore(key) {
-  mktShown[key] = (mktShown[key] || MKT_PAGE) + MKT_PAGE;
-  applyMarketFilters();
+function mktBuy(n, qty) {
+  if (n.raw && n.raw.isExternal) { window.__extQty = window.__extQty || {}; window.__extQty[n.id] = qty; openExtModal(n.id); }
+  else openModal(n.id);
+}
+function renderGroupedMarket(items) {
+  return MktRows.sections(items.map(mktNorm), { money: P, buy: mktBuy });
 }
 
 let mktCategory = 'all';
@@ -114,17 +98,13 @@ async function initMarketplacePage() {
 function renderMktChips() {
   const box = document.getElementById('mktChips');
   if (!box) return;
-  const cats = [...new Set([...(allMarketLogs || []), ...extMarketItems].map(i => i.category).filter(Boolean))].sort();
-  box.innerHTML = [['all', 'All'], ...cats.map(c => [c, c])]
-    .map(([val, label]) =>
-      `<button type="button" class="mkt-chip${val === mktCategory ? ' active' : ''}" data-chip="${esc(val)}" onclick="pickMktChip('${esc(String(val)).replace(/'/g, "\\'")}')">${esc(label)}</button>`)
-    .join('');
+  box.innerHTML = MktRows.chips([...(allMarketLogs || []), ...(extMarketItems || [])].map(mktNorm), mktCategory, 'pickMktChip');
 }
 
 function pickMktChip(cat) {
   mktCategory = cat;
   syncCategoryUrl(cat);
-  document.querySelectorAll('.mkt-chip').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
+  document.querySelectorAll('.mkt-chip, .mr-chip').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
   // keep the dropdown label in sync so the two controls never disagree
   const label = document.getElementById('catDropdownLabel');
   if (label) label.textContent = cat === 'all' ? 'All Categories' : cat;
@@ -157,7 +137,7 @@ function filterMarket(cat, btn) {
   closeCatDropdown();
   mktCategory = cat;
   syncCategoryUrl(cat);
-  document.querySelectorAll('.mkt-chip').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
+  document.querySelectorAll('.mkt-chip, .mr-chip').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
   applyMarketFilters();
 }
 

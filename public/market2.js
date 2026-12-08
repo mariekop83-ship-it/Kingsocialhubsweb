@@ -33,14 +33,13 @@ async function initMarket2() {
   if (menu) menu.innerHTML = [['all', 'All Categories'], ...cats.map(c => [c, c])]
     .map(([v, l]) => `<button class="cat-opt${v === m2Cat ? ' active' : ''}" onclick="filterMarket('${esc(v).replace(/'/g, "\\'")}',this)">${esc(l)}</button>`).join('');
   const chips = document.getElementById('mktChips');
-  if (chips) chips.innerHTML = [['all', 'All'], ...cats.map(c => [c, c])]
-    .map(([v, l]) => `<button type="button" class="mkt-chip${v === m2Cat ? ' active' : ''}" data-chip="${esc(v)}" onclick="pickMktChip('${esc(v).replace(/'/g, "\\'")}')">${esc(l)}</button>`).join('');
+  if (chips) chips.innerHTML = MktRows.chips(m2Items.map(m2Row), m2Cat, 'pickMktChip');
   m2Apply();
 }
 
 function pickMktChip(cat) {
   m2Cat = cat;
-  document.querySelectorAll('.mkt-chip[data-chip]').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
+  document.querySelectorAll('.mkt-chip[data-chip], .mr-chip[data-chip]').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
   const label = document.getElementById('catDropdownLabel');
   if (label) label.textContent = cat === 'all' ? 'All Categories' : cat;
   m2Apply();
@@ -75,6 +74,10 @@ function m2Card(item) {
     </div></div></div>`;
 }
 
+function m2Row(i) {
+  return { id: i.id, title: i.title, price: i.price, stock: i.stock, inStock: i.inStock, category: i.category, picture: i.picture, sold: i.sold || i.soldCount || 0 };
+}
+
 function m2Apply() {
   let items = m2Items.slice();
   if (m2Cat !== 'all') items = items.filter(i => i.category === m2Cat);
@@ -82,13 +85,13 @@ function m2Apply() {
   if (m2SortBy === 'price-asc') items.sort((a, b) => a.price - b.price);
   else if (m2SortBy === 'price-desc') items.sort((a, b) => b.price - a.price);
   items.sort((a, b) => Number(b.inStock) - Number(a.inStock));
-  document.getElementById('marketGrid').innerHTML = items.length ? items.map(m2Card).join('') : '<div class="no-items">No listings match your search</div>';
+  document.getElementById('marketGrid').innerHTML = items.length ? MktRows.sections(items.map(m2Row), { money: P, buy: (it, q) => m2Open(it.id, q) }) : '<div class="no-items">No listings match your search</div>';
   const c = document.getElementById('mktResultCount');
   if (c) c.textContent = `${items.length} listing${items.length === 1 ? '' : 's'} available`;
 }
 
 // ── Buy modal ──
-function m2Open(id) {
+function m2Open(id, qty0) {
   const item = m2Items.find(i => i.id === id);
   if (!item) return;
   const max = Math.min(item.stock, 100);
@@ -100,8 +103,8 @@ function m2Open(id) {
     <p style="color:var(--t2);margin:0 0 14px;white-space:pre-line">${esc(item.description || 'Instant delivery after purchase.')}</p>
     <p style="margin:0 0 6px"><b>${P(item.price)}</b> each · ${item.stock} available</p>
     <label style="display:block;font-size:13px;color:var(--t2);margin:12px 0 6px">Quantity</label>
-    <input type="number" id="m2Qty" class="input-field" min="1" max="${max}" value="1" oninput="m2Total(${item.price})" style="width:100%"/>
-    <p id="m2TotalTxt" style="margin:10px 0 14px">Total: <b>${P(item.price)}</b></p>
+    <input type="number" id="m2Qty" class="input-field" min="1" max="${max}" value="${Math.max(1, Math.min(max, parseInt(qty0, 10) || 1))}" oninput="m2Total(${item.price})" style="width:100%"/>
+    <p id="m2TotalTxt" style="margin:10px 0 14px">Total: <b>${P(item.price * Math.max(1, Math.min(max, parseInt(qty0, 10) || 1)))}</b></p>
     <button class="prod-select-btn" id="m2BuyBtn" onclick="m2Buy(${item.id})"><svg class="icon i-cart" aria-hidden="true"><use href="#i-cart"/></svg> Buy Now</button>
     <div id="m2Result"></div>
   </div>`;

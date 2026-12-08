@@ -24,10 +24,10 @@
       var grid = $('marketGrid');
       var top = document.createElement('div'); top.id = 'm4Top';
       top.innerHTML = '<div class="m4-bar"><button type="button" id="m4Back" class="m4-back" style="display:none">← All categories</button>' +
-        '<div class="m4-search"><input id="m4Search" type="search" placeholder="Search products…" autocomplete="off"/></div></div><h2 id="m4Title" class="m4-title"></h2>';
+        '<div class="m4-search"><input id="m4Search" type="search" placeholder="Search products…" autocomplete="off"/></div></div><h2 id="m4Title" class="m4-title" style="display:none"></h2><div id="m4Chips" class="mr-chips"></div>';
       grid.parentNode.insertBefore(top, grid);
       $('m4Back').onclick = function () { view = 'cats'; curCat = ''; q = ''; $('m4Search').value = ''; render(); window.scrollTo(0, 0); };
-      $('m4Search').oninput = function () { q = this.value.trim().toLowerCase(); if (q && view === 'cats') { view = 'search'; } else if (!q && view === 'search') { view = 'cats'; } render(); };
+      $('m4Search').oninput = function () { q = this.value.trim().toLowerCase(); render(); };
     }
     if (!$('m4CartBar')) {
       var bar = document.createElement('div'); bar.id = 'm4CartBar'; bar.className = 'm4-cartbar'; bar.style.display = 'none';
@@ -66,28 +66,21 @@
     document.body.classList.toggle('m4-has-cart', !!c.n);
   }
 
+  // Shared layout (same as every marketplace): count chips, one gradient block per category, rows with qty + Buy.
+  window.m4PickCat = function (c) { curCat = (c === 'all') ? '' : c; render(); };
+  function norm(i) { return { id: i.id, title: i.title, price: i.price, stock: i.stock, inStock: i.inStock, category: groupOf(i), picture: i.picture, sold: i.sold || 0 }; }
   function render() {
-    var grid = $('marketGrid'), title = $('m4Title'), back = $('m4Back');
-    back.style.display = (view === 'cats') ? 'none' : 'inline-flex';
-    grid.className = (view === 'cats') ? 'm4-cats' : 'cards-grid m4-prods';
-    if (view === 'cats') {
-      title.textContent = 'Choose a category';
-      var map = {};
-      items.forEach(function (i) { var g = groupOf(i); (map[g] = map[g] || { n: 0, stock: 0 }); map[g].n++; if (i.inStock) map[g].stock += i.stock; });
-      var names = Object.keys(map).sort(function (a, b) { return a.localeCompare(b); });
-      grid.innerHTML = names.length ? names.map(function (g) {
-        return '<button type="button" class="m4-cat" data-cat="' + E(g) + '"><span class="m4-cat-ico">' + E(g.charAt(0).toUpperCase()) + '</span><span class="m4-cat-name">' + E(g) + '</span><span class="m4-cat-n">' + map[g].n + ' product' + (map[g].n === 1 ? '' : 's') + '</span></button>';
-      }).join('') : '<div class="no-items" style="grid-column:1/-1">No products available yet</div>';
-      Array.prototype.forEach.call(grid.querySelectorAll('.m4-cat'), function (b) { b.onclick = function () { curCat = b.getAttribute('data-cat'); view = 'cat'; render(); window.scrollTo(0, 0); }; });
-    } else {
-      var list = items.filter(function (i) { return view === 'search' || groupOf(i) === curCat; });
-      if (q) list = list.filter(function (i) { return (i.title + ' ' + (i.description || '') + ' ' + groupOf(i)).toLowerCase().indexOf(q) > -1; });
-      list.sort(function (a, b) { return Number(b.inStock) - Number(a.inStock) || a.price - b.price; });
-      title.textContent = view === 'search' ? 'Search results' : curCat;
-      grid.innerHTML = list.length ? list.map(card).join('') : '<div class="no-items" style="grid-column:1/-1">No products found</div>';
-      Array.prototype.forEach.call(grid.querySelectorAll('[data-add]'), function (b) { b.onclick = function () { addFromCard(+b.getAttribute('data-add')); }; });
-      Array.prototype.forEach.call(grid.querySelectorAll('[data-step]'), function (b) { b.onclick = function () { step(b); }; });
-    }
+    var grid = $('marketGrid'), chipsEl = $('m4Chips');
+    grid.className = 'mr-wrap';
+    if (chipsEl) chipsEl.innerHTML = MktRows.chips(items.map(norm), curCat || 'all', 'm4PickCat');
+    var list = items.filter(function (i) {
+      if (curCat && groupOf(i) !== curCat) return false;
+      return !q || (i.title + ' ' + (i.description || '') + ' ' + groupOf(i)).toLowerCase().indexOf(q) > -1;
+    });
+    grid.innerHTML = list.length ? MktRows.sections(list.map(norm), {
+      money: money,
+      buy: function (n, qty) { cart = {}; cart[n.id] = qty; refs = {}; openCheckout(); }
+    }) : '<div class="no-items" style="grid-column:1/-1">No products found</div>';
     updateBar();
   }
 

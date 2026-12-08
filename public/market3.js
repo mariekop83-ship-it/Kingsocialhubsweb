@@ -33,14 +33,13 @@ async function initMarket3() {
   if (menu) menu.innerHTML = [['all', 'All Categories'], ...cats.map(c => [c, c])]
     .map(([v, l]) => `<button class="cat-opt${v === m3Cat ? ' active' : ''}" onclick="filterMarket('${esc(v).replace(/'/g, "\\'")}',this)">${esc(l)}</button>`).join('');
   const chips = document.getElementById('mktChips');
-  if (chips) chips.innerHTML = [['all', 'All'], ...cats.map(c => [c, c])]
-    .map(([v, l]) => `<button type="button" class="mkt-chip${v === m3Cat ? ' active' : ''}" data-chip="${esc(v)}" onclick="pickMktChip('${esc(v).replace(/'/g, "\\'")}')">${esc(l)}</button>`).join('');
+  if (chips) chips.innerHTML = MktRows.chips(m3Items.map(m3Row), m3Cat, 'pickMktChip');
   m3Apply();
 }
 
 function pickMktChip(cat) {
   m3Cat = cat;
-  document.querySelectorAll('.mkt-chip[data-chip]').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
+  document.querySelectorAll('.mkt-chip[data-chip], .mr-chip[data-chip]').forEach(b => b.classList.toggle('active', b.dataset.chip === cat));
   const label = document.getElementById('catDropdownLabel');
   if (label) label.textContent = cat === 'all' ? 'All Categories' : cat;
   m3Apply();
@@ -75,6 +74,10 @@ function m3Card(item) {
     </div></div></div>`;
 }
 
+function m3Row(i) {
+  return { id: i.id, title: i.title, price: i.price, stock: i.stock, inStock: i.inStock, category: i.category, picture: i.picture, sold: i.sold || i.soldCount || 0 };
+}
+
 function m3Apply() {
   let items = m3Items.slice();
   if (m3Cat !== 'all') items = items.filter(i => i.category === m3Cat);
@@ -82,7 +85,7 @@ function m3Apply() {
   if (m3SortBy === 'price-asc') items.sort((a, b) => a.price - b.price);
   else if (m3SortBy === 'price-desc') items.sort((a, b) => b.price - a.price);
   items.sort((a, b) => Number(b.inStock) - Number(a.inStock));
-  document.getElementById('marketGrid').innerHTML = items.length ? items.map(m3Card).join('') : '<div class="no-items">No listings match your search</div>';
+  document.getElementById('marketGrid').innerHTML = items.length ? MktRows.sections(items.map(m3Row), { money: P, buy: (it, q) => m3Open(it.id, q) }) : '<div class="no-items">No listings match your search</div>';
   const c = document.getElementById('mktResultCount');
   if (c) c.textContent = `${items.length} listing${items.length === 1 ? '' : 's'} available`;
 }
@@ -97,7 +100,7 @@ function m3NewRef() {
   return String(raw).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
 }
 
-function m3Open(id) {
+function m3Open(id, qty0) {
   const item = m3Items.find(i => i.id === id);
   if (!item) return;
   m3Ref = m3NewRef();
@@ -110,8 +113,8 @@ function m3Open(id) {
     <p style="color:var(--t2);margin:0 0 14px;white-space:pre-line">${esc(item.description || 'Instant delivery after purchase.')}</p>
     <p style="margin:0 0 6px"><b>${P(item.price)}</b> each · ${item.stock} available</p>
     <label style="display:block;font-size:13px;color:var(--t2);margin:12px 0 6px">Quantity</label>
-    <input type="number" id="m3Qty" class="input-field" min="1" max="${max}" value="1" oninput="m3Total(${item.price})" style="width:100%"/>
-    <p id="m3TotalTxt" style="margin:10px 0 14px">Total: <b>${P(item.price)}</b></p>
+    <input type="number" id="m3Qty" class="input-field" min="1" max="${max}" value="${Math.max(1, Math.min(max, parseInt(qty0, 10) || 1))}" oninput="m3Total(${item.price})" style="width:100%"/>
+    <p id="m3TotalTxt" style="margin:10px 0 14px">Total: <b>${P(item.price * Math.max(1, Math.min(max, parseInt(qty0, 10) || 1)))}</b></p>
     <button class="prod-select-btn" id="m3BuyBtn" onclick="m3Buy(${item.id})"><svg class="icon i-cart" aria-hidden="true"><use href="#i-cart"/></svg> Buy Now</button>
     <div id="m3Result"></div>
   </div>`;
