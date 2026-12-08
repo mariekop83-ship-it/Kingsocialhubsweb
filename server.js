@@ -9375,7 +9375,9 @@ try {
   klsBoost = require('./lib/boost')({
     app, mongoose, User, Transaction, auth, anyAdminAuth, SystemError, Announcement,
     // Unlocks the public developer endpoints /api/v1/boost/* (X-API-Key + X-API-Secret).
-    apiKeyAuth
+    apiKeyAuth,
+    // The site dollar rate, used when a boost panel is priced in USD and has no rate of its own.
+    getUsdRate: async () => Number((await getNumberServerConfig()).usdToNgn) || 0
   });
 } catch (boostErr) {
   console.error('[boost] module failed to load:', boostErr.message);
@@ -9432,7 +9434,9 @@ try {
   require('./lib/king-upgrade').late(app, { mongoose, anyAdminAuth, getNumberServerConfig, novaCatalogForCountry, novaServiceDisplayName, novaServicePriceNgn, novaSyncState: () => ({ ...novaSync }) });
 } catch (kingErr) { console.error('[king-upgrade] failed to load:', kingErr.message); }
 try {
-  require('./lib/market4').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor });
+  // ONE site dollar rate (Admin → Dollar rate). Grizzly, Marketplace 4 and boosting all read this same number.
+  const siteUsdRate = async () => Number((await getNumberServerConfig()).usdToNgn) || 0;
+  require('./lib/market4').register(app, { mongoose, User, Transaction, auth, anyAdminAuth, sendAdminEmail, brandLogoFor, getUsdRate: siteUsdRate });
 } catch (m4Err) { console.error('[market4] failed to load:', m4Err.message); }
 app.get('/boost2/order', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'boost2-order.html'))));
 app.all('/api/*', (req, res) => {
