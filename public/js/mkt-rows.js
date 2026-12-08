@@ -64,7 +64,12 @@
         return (Number(!!b.inStock) - Number(!!a.inStock)) || ((Number(b.sold) || 0) - (Number(a.sold) || 0)) || ((Number(a.price) || 0) - (Number(b.price) || 0));
       });
     });
-    arr.sort(function (a, b) { return (b.score - a.score) || (b.items.length - a.items.length) || a.name.localeCompare(b.name); });
+    // Popular platforms always lead, in this order. Everything else keeps the usual popularity order.
+    var PINNED = ['Facebook', 'TikTok', 'Instagram', 'Twitter'];
+    var rank = function (g) { var i = PINNED.indexOf(g.name); return i === -1 ? PINNED.length : i; };
+    arr.sort(function (a, b) {
+      return (rank(a) - rank(b)) || (b.score - a.score) || (b.items.length - a.items.length) || a.name.localeCompare(b.name);
+    });
     return arr;
   }
 

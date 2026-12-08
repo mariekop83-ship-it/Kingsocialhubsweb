@@ -141,31 +141,117 @@ async function m4LoadBalance(){
   try { const b=await aFetch('/api/admin/market4/balance'); el.innerHTML=`Supplier (the provider) balance: <b>${m2N(b.balance)}</b> · alert below ${m2N(b.threshold)}`; el.style.color = b.balance < b.threshold ? 'var(--red)' : ''; }
   catch(e){ el.textContent='Balance check failed: '+e.message+' — check the Marketplace 4 API key in settings'; el.style.color='var(--red)'; }
 }
-async function m4LoadProducts(refresh){
-  const el=document.getElementById('m4Products'); el.textContent='Loading…';
-  try { try { m4List = await aFetch('/api/admin/market4/products'+(refresh?'?refresh=1':'')); } catch(e1){ if(!refresh) throw e1; m4List = await aFetch('/api/admin/market4/products'); setTimeout(function(){ alert('Could not refresh from the provider: '+e1.message+'\nShowing the last saved list.'); },50); } m4Render(); }
-  catch(e){ el.innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`; }
+/* ── Dollar rate: ONE site-wide number (Grizzly, Marketplace 4, boosting all read it) ── */
+async function drLoad(){
+  try {
+    const d = await aFetch('/api/admin/numbers/usd-rate');
+    document.getElementById('drNow').textContent = '₦' + Number(d.usdToNgn||0).toLocaleString('en-NG') + ' per $1';
+    document.getElementById('drInput').value = d.usdToNgn || '';
+    const auto = d.autoRateEnabled
+      ? 'Automatic updates are ON (every ' + (d.autoRateIntervalHours||6) + ' h, +' + (d.autoRateMarginPercent||0) + '% margin).'
+      : 'Automatic updates are OFF, so the rate only changes when you save it here or press “Update from live market”.';
+    const when = d.lastAutoRateAt ? ' Last live check: ' + new Date(d.lastAutoRateAt).toLocaleString() + '.' : '';
+    const err = d.lastAutoRateError ? ' <b style="color:var(--red)">Last live update failed: ' + esc(d.lastAutoRateError) + '</b>' : '';
+    document.getElementById('drMeta').innerHTML = auto + when + err;
+  } catch(e){ document.getElementById('drMeta').textContent = 'Could not load the dollar rate: ' + e.message; }
 }
-function m4Render(){
-  const q=(document.getElementById('m4Search').value||'').toLowerCase(), f=document.getElementById('m4Filter').value;
-  let rows=m4List.filter(p=>!q||`${p.name} ${p.category} ${p.customTitle}`.toLowerCase().includes(q));
-  if(f==='priced') rows=rows.filter(p=>p.priced); if(f==='unpriced') rows=rows.filter(p=>!p.priced); if(f==='instock') rows=rows.filter(p=>p.inStock);
-  document.getElementById('m4Products').innerHTML = rows.length ? `<table class="data-table" style="width:100%"><thead><tr><th>Product</th><th>Category</th><th>Stock</th><th>API cost</th><th>Your price</th><th>Profit</th><th>Show</th><th></th></tr></thead><tbody>`+
-    rows.map(p=>`<tr><td><b>${esc(p.name)}</b><br/><input type="text" id="m4t_${p.id}" value="${esc(p.customTitle)}" placeholder="Custom title (optional)" style="margin-top:4px;width:100%"/><input type="text" id="m4d_${p.id}" value="${esc(p.description)}" placeholder="Description (optional)" style="margin-top:4px;width:100%"/><input type="text" id="m4i_${p.id}" value="${esc(p.picture&&!String(p.picture).startsWith('data:')?p.picture:'')}" placeholder="Picture URL (optional)" style="margin-top:4px;width:100%"/></td>
-      <td>${esc(p.category)}</td><td style="color:${p.inStock?'var(--green,#2ecc71)':'var(--red)'}">${p.inStock?p.stock+' available':'Out of stock'}</td>
-      <td>${m2N(p.cost)}</td><td><input type="number" min="0" id="m4p_${p.id}" value="${p.sellPrice||''}" placeholder="0 = hidden" style="width:110px" oninput="m4Profit(${p.id},${p.cost})"/></td>
-      <td id="m4pr_${p.id}" style="color:${p.profit>0?'var(--green,#2ecc71)':'var(--red)'}">${p.priced?m2N(p.profit):'—'}</td>
-      <td><input type="checkbox" id="m4e_${p.id}" ${p.enabled?'checked':''}/></td>
-      <td><button class="btn-sm" type="button" onclick="m4Save(${p.id},${p.cost})">Save</button></td></tr>`).join('')+'</tbody></table>'
-    : '<div class="no-items">No products</div>';
+async function drSave(){
+  const v = Number(document.getElementById('drInput').value);
+  if (!(v > 0)) { alert('Type the new rate in naira, for example 1650.'); return; }
+  if (!confirm('Set the dollar rate to ₦' + v.toLocaleString('en-NG') + ' per $1 for Grizzly, Marketplace 4 and boosting?')) return;
+  try { await aFetch('/api/admin/numbers/server-config','PUT',{ usdToNgn: v }); alert('Dollar rate saved: ₦' + v.toLocaleString('en-NG') + ' per $1'); await drLoad(); m4LoadCategories(false); }
+  catch(e){ alert(e.message); }
 }
+async function drRefreshLive(){
+  try { const r = await aFetch('/api/admin/numbers/usd-rate/refresh','POST',{});
+    alert(r.updated ? 'Updated from the live market: ₦' + Number(r.appliedRate).toLocaleString('en-NG') + ' per $1' : (r.reason || 'Rate not changed'));
+    await drLoad(); m4LoadCategories(false); }
+  catch(e){ alert(e.message); }
+}
+
+/* ── Marketplace 4: categories first, products only after a category is opened ── */
+let m4Cats=[], m4CatOpen='', m4CatOffset=0, m4CatTotal=0, m4CatItems=[], m4DefaultMarkup=0, m4SearchT=null;
+async function m4LoadCategories(refresh){
+  const el=document.getElementById('m4Cats');
+  if(refresh){
+    try { await aFetch('/api/admin/market4/sync','POST',{}); alert('Refreshing the list from the provider in the background. Press “Show categories” again in about a minute.'); } catch(e){ alert(e.message); }
+  }
+  el.textContent='Loading categories…';
+  try {
+    const d=await aFetch('/api/admin/market4/categories');
+    m4Cats=d.categories||[]; m4DefaultMarkup=d.defaultMarkupNgn||0;
+    document.getElementById('m4CatDefault').innerHTML='Default markup (for categories without their own): <b>'+m2N(m4DefaultMarkup)+'</b> · Site dollar rate: <b>'+m2N(d.siteRate)+'</b> per $1';
+    el.innerHTML = m4Cats.length
+      ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px">'+m4Cats.map((c,i)=>
+          `<button type="button" class="btn-sm" onclick="m4OpenCat(${i})" style="text-align:left;padding:12px;white-space:normal;line-height:1.4">
+            <b style="font-size:15px">${esc(c.group)}</b><br/>
+            <small>${c.total} products · ${c.live} live · ${c.inStock} in stock</small><br/>
+            <small style="color:${c.usingDefault?'var(--muted,#888)':'var(--gold)'}">${c.usingDefault?'Default markup':'Markup +'+m2N(c.markupNgn)}</small></button>`).join('')+'</div>'
+      : '<div class="no-items">No categories yet. Press “Refresh from API”.</div>';
+  } catch(e){ el.innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`; }
+}
+function m4OpenCat(i){
+  const c=m4Cats[i]; if(!c) return;
+  m4CatOpen=c.group;
+  document.getElementById('m4CatPanel').style.display='';
+  document.getElementById('m4CatTitle').textContent=c.group+' — products';
+  const box=document.getElementById('m4CatMarkup');
+  box.value=c.usingDefault?'':c.markupNgn;
+  box.placeholder='Blank = default '+m4DefaultMarkup;
+  document.getElementById('m4Search').value=''; document.getElementById('m4Filter').value='';
+  m4LoadCatPage(true);
+  document.getElementById('m4CatPanel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function m4CloseCat(){ m4CatOpen=''; m4CatItems=[]; document.getElementById('m4CatPanel').style.display='none'; }
+function m4ResetCatList(){ clearTimeout(m4SearchT); m4SearchT=setTimeout(()=>m4LoadCatPage(true),250); }
+async function m4LoadCatPage(reset){
+  if(!m4CatOpen) return;
+  if(reset){ m4CatOffset=0; m4CatItems=[]; }
+  const q=encodeURIComponent(document.getElementById('m4Search').value||''), f=encodeURIComponent(document.getElementById('m4Filter').value||'');
+  const el=document.getElementById('m4Products');
+  if(reset) el.textContent='Loading products…';
+  try {
+    const d=await aFetch(`/api/admin/market4/categories/${encodeURIComponent(m4CatOpen)}/products?q=${q}&filter=${f}&limit=50&offset=${m4CatOffset}`);
+    m4CatTotal=d.total; m4CatItems=m4CatItems.concat(d.items||[]); m4CatOffset=m4CatItems.length;
+    m4RenderCatList();
+  } catch(e){ el.innerHTML=`<span style="color:var(--red)">${esc(e.message)}</span>`; }
+}
+function m4RenderCatList(){
+  const el=document.getElementById('m4Products'), more=document.getElementById('m4MoreBox');
+  if(!m4CatItems.length){ el.innerHTML='<div class="no-items">No products in this category match.</div>'; more.innerHTML=''; return; }
+  el.innerHTML=`<div class="info-box">Showing ${m4CatItems.length} of ${m4CatTotal}. Leave “Your price” blank to use this category’s markup.</div>
+  <table class="data-table" style="width:100%"><thead><tr><th>Product</th><th>Stock</th><th>API cost</th><th>Your price</th><th>Profit</th><th>Show</th><th></th></tr></thead><tbody>`+
+  m4CatItems.map(p=>`<tr><td><b>${esc(p.name)}</b><br/>
+      <input type="text" id="m4t_${p.id}" value="${esc(p.customTitle)}" placeholder="Custom title (optional)" style="margin-top:4px;width:100%"/>
+      <input type="text" id="m4d_${p.id}" value="${esc(p.description)}" placeholder="Description (optional)" style="margin-top:4px;width:100%"/>
+      <input type="text" id="m4i_${p.id}" value="${esc(p.picture&&!String(p.picture).startsWith('data:')?p.picture:'')}" placeholder="Picture URL (optional)" style="margin-top:4px;width:100%"/></td>
+    <td style="color:${p.inStock?'var(--green,#2ecc71)':'var(--red)'}">${p.inStock?p.stock+' available':'Out of stock'}</td>
+    <td>${m2N(p.cost)}</td>
+    <td><input type="number" min="0" id="m4p_${p.id}" value="${p.manualPrice||''}" placeholder="auto: ${Math.round(p.sellPrice)}" style="width:120px" oninput="m4Profit(${p.id},${p.cost})"/></td>
+    <td id="m4pr_${p.id}" style="color:${p.profit>0?'var(--green,#2ecc71)':'var(--red)'}">${p.priced?m2N(p.profit):'—'}</td>
+    <td><input type="checkbox" id="m4e_${p.id}" ${p.enabled?'checked':''}/></td>
+    <td><button class="btn-sm" type="button" onclick="m4Save(${p.id},${p.cost})">Save</button></td></tr>`).join('')+'</tbody></table>';
+  more.innerHTML = m4CatItems.length<m4CatTotal ? `<button class="btn-sm" type="button" onclick="m4LoadCatPage(false)" style="margin-top:10px">Show more (${m4CatTotal-m4CatItems.length} left)</button>` : '';
+}
+async function m4SaveCatMarkup(){
+  if(!m4CatOpen) return;
+  const v=document.getElementById('m4CatMarkup').value.trim();
+  if(v!=='' && (!(Number(v)>=0))){ alert('Type the markup in naira, for example 500.'); return; }
+  try {
+    await aFetch('/api/admin/market4/categories/'+encodeURIComponent(m4CatOpen),'PUT',{ markupNgn: v===''?null:Number(v) });
+    alert(v===''?m4CatOpen+' now uses the default markup.':m4CatOpen+' markup set to +'+m2N(Number(v))+'. Prices updated.');
+    await m4LoadCategories(false); m4LoadCatPage(true);
+  } catch(e){ alert(e.message); }
+}
+async function m4ResetCatMarkup(){ document.getElementById('m4CatMarkup').value=''; await m4SaveCatMarkup(); }
 function m4Profit(id,cost){ const v=Number(document.getElementById('m4p_'+id).value||0), el=document.getElementById('m4pr_'+id); el.textContent=v?m2N(v-cost):'—'; el.style.color=v>cost?'var(--green,#2ecc71)':'var(--red)'; }
 async function m4Save(id,cost){
   const price=Number(document.getElementById('m4p_'+id).value||0);
   if(price>0 && price<=cost && !confirm('Your price is not above the API cost — you would lose money. Save anyway? (customers cannot buy it until the price is above cost)')) return;
-  try { await aFetch('/api/admin/market4/products/'+id,'PUT',{ sellPrice: price, enabled: document.getElementById('m4e_'+id).checked, customTitle: document.getElementById('m4t_'+id).value, description: document.getElementById('m4d_'+id).value, picture: document.getElementById('m4i_'+id).value });
-    const p=m4List.find(x=>x.id===id); if(p){ p.sellPrice=price; p.priced=price>0; p.profit=price?price-cost:0; p.enabled=document.getElementById('m4e_'+id).checked; }
-    alert(price>0 && document.getElementById('m4e_'+id).checked ? 'Saved — visible to customers when in stock' : 'Saved — hidden from customers');
+  const enabled=document.getElementById('m4e_'+id).checked;
+  try { await aFetch('/api/admin/market4/products/'+id,'PUT',{ sellPrice: price, enabled: enabled, customTitle: document.getElementById('m4t_'+id).value, description: document.getElementById('m4d_'+id).value, picture: document.getElementById('m4i_'+id).value });
+    const p=m4CatItems.find(x=>x.id===id); if(p){ p.manualPrice=price; p.enabled=enabled; }
+    alert(price>0 && enabled ? 'Saved — visible to customers when in stock' : 'Saved — hidden from customers or using the category price');
   } catch(e){ alert(e.message); }
 }
 async function m4LoadOrders(){
