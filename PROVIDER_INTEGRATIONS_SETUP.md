@@ -9,7 +9,7 @@ This build keeps provider calls on the Node/Express server. Do not place API key
 - Buy Number 3: NovaSolution.
 - Boosting 1: Really Simple Social.
 - Boosting 2: NovaSolution.
-- Marketplace 1: admin-managed inventory; Marketplace 2: RakibSocials; Marketplace 3: Sujan Department. Marketplace 4 has no provider integration mounted in the reviewed `server.js`.
+- Marketplace 1: admin-managed inventory; Marketplace 2: RakibSocials; Marketplace 3: Sujan Department. Marketplace 4: AccsZone (see `ACCSZONE_MARKETPLACE4_SETUP.md`).
 
 OTP Suite has **not** been removed: it remains the active Buy Number 2 provider. NovaSolution is separately active for Buy Number 3 and Boosting 2. This provider map matches `README.md`.
 

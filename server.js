@@ -1634,7 +1634,7 @@ app.get('/api/admin/marketplace/orders', anyAdminAuth, async (req, res) => {
     const want = String(req.query.provider || '');
     const MODEL = { market2: 'Market2Order', market3: 'Market3Order', market4: 'Market4Order' };
     const NAME = { market2: 'Marketplace 2', market3: 'Marketplace 3', market4: 'Marketplace 4' };
-    // Orders placed before the provider was recorded: market4 was NovaSolution before the Lucy Lynx switch.
+    // Orders placed before the provider was recorded: market4 was NovaSolution, then Lucy Lynx, before the AccsZone switch.
     const FALLBACK = { market2: 'Rakib Socials', market3: 'Sujan Department', market4: 'NovaSolution (before switch)' };
     const out = [];
     for (const m of Object.keys(MODEL)) {
@@ -1676,7 +1676,7 @@ app.get('/api/marketplace/products', async (req, res) => {
   const SOURCES = [
     { market: 'market2', marketplace: 'Marketplace 2', supplier: 'Rakib Socials', fn: 'publicList2' },
     { market: 'market3', marketplace: 'Marketplace 3', supplier: 'Sujan Department', fn: 'publicList3' },
-    { market: 'market4', marketplace: 'Marketplace 4', supplier: 'Lucy Lynx Socials', fn: 'publicList4' }
+    { market: 'market4', marketplace: 'Marketplace 4', supplier: 'AccsZone', fn: 'publicList4' }
   ];
   const failed = [];
   const soldMap = await marketSoldCounts();
