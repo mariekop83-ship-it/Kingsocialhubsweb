@@ -610,6 +610,14 @@ tr:hover td{background:rgba(255,255,255,.035)}
         </div>
         <div class="info-box" id="m2Balance">Loading supplier balance…</div>
       </div>
+      <div class="sec" id="mk2CatSec">
+        <div class="sec-title">Marketplace 2 &mdash; markup by category</div>
+        <div class="info-box">
+          Price of an automatic product = <b>API cost + category markup</b> (or the default markup if the category has none), then the global Price Adjustment. Example: <b>Facebook +₦500</b>. A product with its <b>own price</b> below stays exactly at that price. Leave a box empty and press Save to go back to the default.
+        </div>
+        <div class="info-box" id="mk2CatDefault"></div>
+        <div id="mk2Cats" style="overflow-x:auto">Loading…</div>
+      </div>
       <div class="sec">
         <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 2 — RakibSocials products</div>
         <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
@@ -656,6 +664,14 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div class="sec-title" style="color:var(--red)"><svg class="icon i-alert-triangle" aria-hidden="true"><use href="#i-alert-triangle"/></svg> Needs attention</div>
         <div class="info-box">These customers have paid but their order did not finish cleanly. Open your the supplier order history, then either <b>deliver the keys</b> to the customer or <b>refund</b> them. Nothing here is lost.</div>
         <div id="m3Attention" style="overflow-x:auto"></div>
+      </div>
+      <div class="sec" id="mk3CatSec">
+        <div class="sec-title">Marketplace 3 &mdash; markup by category</div>
+        <div class="info-box">
+          Price of an automatic product = <b>API cost + category markup</b> (or the default markup if the category has none), then the global Price Adjustment. Example: <b>Facebook +₦500</b>. A product with its <b>own price</b> below stays exactly at that price. Leave a box empty and press Save to go back to the default.
+        </div>
+        <div class="info-box" id="mk3CatDefault"></div>
+        <div id="mk3Cats" style="overflow-x:auto">Loading…</div>
       </div>
       <div class="sec">
         <div class="sec-title"><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg> Marketplace 3 — Sujan Department products</div>
@@ -1163,6 +1179,35 @@ tr:hover td{background:rgba(255,255,255,.035)}
     </div>
     <!-- ══════════════ BUYNUMBER 2 (Server 2 · GrizzlySMS) ══════════════ -->
     
+
+<script>
+// Markup by category for Marketplace 2 & 3
+function mkCatEsc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var mkCatState={2:[],3:[]};
+async function mkCatLoad(n){
+  var box=document.getElementById('mk'+n+'Cats'); if(!box) return;
+  try{
+    var d=await aFetch('/api/admin/market'+n+'/categories');
+    mkCatState[n]=d.categories||[];
+    var dm=document.getElementById('mk'+n+'CatDefault');
+    if(dm) dm.innerHTML='Default markup for categories without their own: <b>'+(d.defaultMarkupNgn==null?'built-in (₦300)':'₦'+Number(d.defaultMarkupNgn).toLocaleString('en-NG'))+'</b>';
+    box.innerHTML=mkCatState[n].length?'<table class="data-table" style="width:100%"><thead><tr><th>Category</th><th>Products</th><th>Live</th><th>Markup (₦ added to API cost)</th><th></th></tr></thead><tbody>'+
+      mkCatState[n].map(function(c,i){return '<tr><td><b>'+mkCatEsc(c.category)+'</b></td><td>'+c.total+'</td><td>'+c.live+'</td>'+
+      '<td><input type="number" min="0" step="1" id="mk'+n+'v_'+i+'" value="'+(c.markupNgn==null?'':c.markupNgn)+'" placeholder="default" style="width:120px"/></td>'+
+      '<td><button class="btn-sm" type="button" onclick="mkCatSave('+n+','+i+')">Save</button></td></tr>';}).join('')+'</tbody></table>':'<div class="no-items">No categories yet</div>';
+  }catch(e){ box.innerHTML='<span style="color:var(--red)">'+mkCatEsc(e.message)+'</span>'; }
+}
+async function mkCatSave(n,i){
+  var c=mkCatState[n][i]; if(!c) return;
+  var v=document.getElementById('mk'+n+'v_'+i).value;
+  try{
+    await aFetch('/api/admin/market'+n+'/categories','PUT',{category:c.category,markupNgn:v===''?null:Number(v)});
+    alert(v===''?c.category+': back to the default markup':c.category+': markup saved (₦'+Number(v).toLocaleString('en-NG')+')');
+    mkCatLoad(n);
+    if(typeof window['m'+n+'LoadProducts']==='function') window['m'+n+'LoadProducts'](false);
+  }catch(e){ alert(e.message); }
+}
+</script>
 <!-- KSH-ADMIN-TABS -->
 <div id="tab-priceadj" class="tab-panel"><!-- KSH-PRICE-ADJUST -->
   <div class="sec-title">Markup / Price adjustment</div>
@@ -1171,6 +1216,8 @@ tr:hover td{background:rgba(255,255,255,.035)}
     <br>&bull; Buy Number &amp; Marketplace: the amount is added to each item/number.
     <br>&bull; Boosting: the amount is per <b>1,000</b> units (a 100-unit order changes by one tenth).
     <br>&bull; Prices never drop below what the supplier charges you.
+    <br><b>&#9888; Marketplace 2, 3 &amp; 4:</b> this global amount is added <b>only to automatic prices</b> (supplier cost + markup). A price you typed yourself for a product is <b>exact</b> &mdash; nothing is added on top of it.
+    <br><b>Tip:</b> to avoid prices stacking, pick ONE place per marketplace: either keep this at <b>0</b> (Restore default) and use the category markups inside each Marketplace page, or use this and keep the category markups at 0.
   </div>
   <div class="tbl-wrap" style="margin:10px 0">
     <table>
@@ -3129,8 +3176,8 @@ function switchTab(name,el) {
   if(name==='logs')         { loadLogs(); loadCategories(); loadCategoriesIntoSelects(); loadRestockDemand(); }
   if(name==='tools')        loadTools();
   if(name==='otp2'&&window.scLoad)scLoad(); if(name==='boost2adm'&&window.kshB2Load)kshB2Load(); if(name==='tutorialsadm'&&window.kshTutLoad)kshTutLoad(); if(name==='tutlib'&&window.tlLoad)tlLoad(); if(name==='websitesadm'&&window.wsLoad)wsLoad(); if(name==='ticksadm'&&window.tkLoad)tkLoad();
-  if(name==='logs2') { m2LoadConfig(); m2LoadProducts(false); m2LoadBalance(); m2LoadOrders(); }
-  if(name==='logs3')        { m3LoadConfig(); m3LoadProducts(false); m3LoadBalance(); m3LoadOrders(); }
+  if(name==='logs2') { mkCatLoad(2); m2LoadConfig(); m2LoadProducts(false); m2LoadBalance(); m2LoadOrders(); }
+  if(name==='logs3')        { mkCatLoad(3); m3LoadConfig(); m3LoadProducts(false); m3LoadBalance(); m3LoadOrders(); }
   if(name==='logs4')        { drLoad(); m4LoadConfig(); m4LoadCategories(false); m4LoadBalance(); m4LoadOrders(); }
   if(name==='mktorders')    { loadMktOrders(); }
   if(name==='n3adm')        { n3Load(); }
