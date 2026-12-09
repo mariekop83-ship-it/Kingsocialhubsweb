@@ -60,8 +60,14 @@
     });
     var arr = order.map(function (k) { return m[k]; });
     arr.forEach(function (g) {
+      // In-stock first, then CHEAPEST at the top and the costliest at the bottom (unless the buyer picked "High to Low").
+      var sel = document.getElementById('mktSortSelect');
+      var dir = (sel && sel.value === 'price-desc') ? -1 : 1;
+      var pr = function (x) { var n = Number(x.price); return (isFinite(n) && n > 0) ? n : Infinity; };
       g.items.sort(function (a, b) {
-        return (Number(!!b.inStock) - Number(!!a.inStock)) || ((Number(b.sold) || 0) - (Number(a.sold) || 0)) || ((Number(a.price) || 0) - (Number(b.price) || 0));
+        var pa = pr(a), pb = pr(b);
+        var byPrice = (pa === pb) ? 0 : (pa === Infinity ? 1 : (pb === Infinity ? -1 : (pa - pb) * dir));
+        return (Number(!!b.inStock) - Number(!!a.inStock)) || byPrice || ((Number(b.sold) || 0) - (Number(a.sold) || 0));
       });
     });
     // Popular platforms always lead, in this order. Everything else keeps the usual popularity order.
