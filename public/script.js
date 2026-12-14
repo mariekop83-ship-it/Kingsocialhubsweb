@@ -2395,7 +2395,8 @@ function buildPurchaseCard(p,idx) {
   const isTool=p.logType==='tool';
   const isFileDelivery = isTool && p.deliveryType==='file';
   const dateStr=new Date(p.purchasedAt).toLocaleString('en-NG',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  const purchaseId=p._id||'';
+  const purchaseId=p._id||''; /* SHORT_ID_PATCH */
+  const shortId='KSH-'+String(purchaseId).slice(-8).toUpperCase();
   const detailContent=isTool
     ? (isFileDelivery
         ? `<div class="tool-reveal-box">
@@ -2446,7 +2447,7 @@ function buildPurchaseCard(p,idx) {
       <div class="pc-date"><svg class="icon i-calendar" aria-hidden="true"><use href="#i-calendar"/></svg> ${dateStr}</div>
       <div class="pc-type ${isTool?'tool':''}">${isTool?'<svg class="icon i-wrench" aria-hidden="true"><use href="#i-wrench"/></svg> Tool':'<svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> Log'}</div>
     </div>
-    <div class="purchase-id-row"><span class="pid-tag"><svg class="icon i-receipt" aria-hidden="true"><use href="#i-receipt"/></svg> ID: ${esc(purchaseId)}</span></div>
+    <div class="purchase-id-row"><span class="pid-tag"><svg class="icon i-receipt" aria-hidden="true"><use href="#i-receipt"/></svg> ID: ${esc(shortId)}</span></div>
     ${detailContent}
     <div class="pc-actions">
       ${copyHistoryBtn}
