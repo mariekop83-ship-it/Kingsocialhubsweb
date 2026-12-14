@@ -1707,6 +1707,7 @@ require('./lib/vtu')({ app, mongoose, User, Transaction, auth, anyAdminAuth });
 require('./lib/tutorials').register(app, { mongoose, anyAdminAuth, uploadMw: depositTutorialUpload, fileUrl });
 // Live purchases feed on the dashboard (masked buyer names) - see lib/live-purchases.js
 require('./lib/live-purchases').register(app, { User, Transaction, auth });
+require('./lib/bot-api').register(app, { mongoose, User, Transaction }); // support bot routes
 // Websites for sale (admin adds price + customer/admin panel demo links) - see lib/websites.js
 require('./lib/websites').register(app, { mongoose, anyAdminAuth });
 // Telegram Tick (Telegram verification orders paid from the wallet) - see lib/telegram-tick.js
