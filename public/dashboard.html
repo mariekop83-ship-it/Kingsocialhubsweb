@@ -389,16 +389,6 @@
     <div class="dsh-alerts" id="dshAlerts"></div>
   </section>
 
-  <!-- TRUST STATS (compact — members / listings / verified / instant / visitors / active now) -->
-  <div class="dsh-card">
-    <div class="dsh-stats-grid" id="dshStats">
-      <div class="dsh-stat-cell"><div class="dsh-stat-num" id="dshStatMembers">—</div><div class="dsh-stat-label">Members</div></div>
-      <div class="dsh-stat-cell"><div class="dsh-stat-num" id="dshStatListings">—</div><div class="dsh-stat-label">Listings</div></div>
-      <div class="dsh-stat-cell"><div class="dsh-stat-num">100%</div><div class="dsh-stat-label">Verified</div></div>
-      <div class="dsh-stat-cell"><div class="dsh-stat-num"><svg><use href="#i-zap"/></svg></div><div class="dsh-stat-label">Instant</div></div>
-    </div>
-  </div>
-
   <!-- RECENT ACTIVITY -->
   <div class="dsh-card">
     <div class="dsh-card-head">
@@ -644,15 +634,6 @@
   // ── Trust stats strip (Members / Listings / Visitors / Active Now) ─────
   // Same endpoints the homepage hero already uses (see script.js loadWelcomeContent/
   // initHome/trackVisit/loadActiveNow) — no new backend needed.
-  async function loadStats(){
-    const setIf=(id,val)=>{ const el=document.getElementById(id); if(el) el.textContent=val; };
-    try{
-      const stats=await apiFetch('/api/public/stats');
-      setIf('dshStatMembers', Number(stats.totalUsers||0).toLocaleString('en-NG'));
-      setIf('dshStatListings', Number((stats.activeLogs||0)+(stats.activeTools||0)).toLocaleString('en-NG'));
-    }catch{}
-  }
-
   // ── Contact & Support card — Channel / Community / Admin, admin-configurable ───
   async function loadContactLinks(){
     try{
@@ -689,7 +670,6 @@
   // ── Init ────────────────────────────────────────────────────
   loadUser();
   loadActivity();
-  loadStats();
   loadContactLinks();
 
   // Poll balance every 20s for real-time updates
