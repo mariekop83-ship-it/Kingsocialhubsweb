@@ -1745,6 +1745,8 @@ app.get('/api/admin/providers/status', anyAdminAuth, async (req, res) => {
 });
 // Welcome popup (WhatsApp channel promo) - settings editable in Admin -> Welcome Popup
 require('./lib/welcomepopup').register(app, { mongoose, adminAuth });
+// Marketplace entry notice ("Important Notice" box) - settings editable in Admin -> Marketplace notice
+require('./lib/marketplace-notice').register(app, { mongoose, adminAuth });
 require('./lib/number-notice').register(app, { mongoose, adminAuth });
 // Boosting 2 is active through NovaSolution; see lib/boost2.js.
 function sanitizeUser(u) {
