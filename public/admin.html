@@ -436,8 +436,7 @@ tr:hover td{background:rgba(255,255,255,.035)}
  <div class="stat-card" style="cursor:pointer" onclick="showInventoryBreakdown('logs')"><div class="sc-icon"><svg class="icon i-banknote" aria-hidden="true"><use href="#i-banknote"/></svg></div><div class="sc-val" id="sLogsValue">—</div><div class="sc-lbl">Total Logs Amount <span style="font-size:11px;text-decoration:underline">(tap to see breakdown)</span></div></div>
  <div class="stat-card" style="cursor:pointer" onclick="showInventoryBreakdown('tool')"><div class="sc-icon"><svg class="icon i-banknote" aria-hidden="true"><use href="#i-banknote"/></svg></div><div class="sc-val" id="sToolsValue">—</div><div class="sc-lbl">Total Tools Amount <span style="font-size:11px;text-decoration:underline">(tap to see breakdown)</span></div></div>
  <div class="stat-card"><div class="sc-icon"><svg class="icon i-wallet" aria-hidden="true"><use href="#i-wallet"/></svg></div><div class="sc-val" id="sRev">—</div><div class="sc-lbl">Revenue</div></div>
- <div class="stat-card"><div class="sc-icon"><svg class="icon i-user" aria-hidden="true"><use href="#i-user"/></svg></div><div class="sc-val" id="sVisits">—</div><div class="sc-lbl">Visitors</div></div>
- <div class="stat-card"><div class="sc-icon"><svg class="icon i-receipt" aria-hidden="true"><use href="#i-receipt"/></svg></div><div class="sc-val" id="sPendingReceipts">—</div><div class="sc-lbl">Pending Receipts</div></div>
+  <div class="stat-card"><div class="sc-icon"><svg class="icon i-receipt" aria-hidden="true"><use href="#i-receipt"/></svg></div><div class="sc-val" id="sPendingReceipts">—</div><div class="sc-lbl">Pending Receipts</div></div>
  <div class="stat-card"><div class="sc-icon"><svg class="icon i-headphones" aria-hidden="true"><use href="#i-headphones"/></svg></div><div class="sc-val" id="sOpenSupport">—</div><div class="sc-lbl">Open Support Tickets</div></div>
       </div>
       <div style="text-align:right;margin-top:6px">
@@ -967,15 +966,6 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div id="revMsg" style="font-size:12.5px;min-height:18px;margin-top:8px"></div>
       </div>
 
-      <div class="sec">
- <div class="sec-title"><svg class="icon i-dot" aria-hidden="true"><use href="#i-dot"/></svg> Active Now (<span id="activeUsersCount">0</span> in last 24 hours)</div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Last Active</th></tr></thead>
-            <tbody id="activeUsersBody"><tr><td colspan="3" style="text-align:center;padding:24px"><div class="spin" style="margin:0 auto"></div></td></tr></tbody>
-          </table>
-        </div>
-      </div>
       <div class="sec">
  <div class="sec-title"><svg class="icon i-users" aria-hidden="true"><use href="#i-users"/></svg> All Users (<span id="usersCount">0</span>)</div>
         <div class="tbl-wrap">
@@ -2606,7 +2596,7 @@ async function mkCatSave(n,i){
     <div id="tab-ads" class="tab-panel">
       <div class="sec">
  <div class="sec-title"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> Post New Ad</div>
- <div class="info-box"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> Ads appear as a banner on the Home, Marketplace, and Tools pages — not in Chat or Games. Users can dismiss an ad for their current visit; it reappears next time they open the site. Add an image for best results (optional).</div>
+ <div class="info-box"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> Every active ad appears at the <b>top of the customer dashboard</b>, neatly arranged as picture cards (one ad fills the width; several scroll side by side). Add a picture for best results. Removed ads disappear from the dashboard immediately.</div>
         <div class="fg"><label>Ad Title (optional caption)</label><input type="text" id="adTitle" placeholder="e.g. 50% Off All Twitter Logs This Week!"/></div>
         <div class="fg"><label>Destination Link * (where the ad takes users when clicked)</label><input type="url" id="adLink" placeholder="# or any URL"/></div>
         <div class="fg"><label>Ad Image (optional)</label><input type="file" id="adImage" accept="image/*"/></div>
@@ -3186,7 +3176,7 @@ function switchTab(name,el) {
   if(name==='kinglogos')    { kLogosLoad(); }
   if(name==='welcomepopup') { wpLoad(); }
   if(name==='numnotice')    { nnLoad(); }
-  if(name==='users')        { loadUsers(); loadActiveUsersAdmin(); }
+  if(name==='users')        { loadUsers(); }
   if(name==='credit')       { loadAllUsersFor('qcBody'); refreshCreditUsers(); }
   if(name==='transactions') loadTxns();
   if(name==='support')      { loadSupport(); loadAdminLiveChats(); startLiveSupportPolling(); }
@@ -3280,7 +3270,6 @@ function initAdmin() {
     loadCategoriesIntoSelects();
     loadTools();
     loadUsers();
-    loadActiveUsersAdmin();
     refreshCreditUsers();
     loadAds();
     loadStaffList();
@@ -3833,7 +3822,6 @@ async function loadStaffDashboard() {
     setIf('sLogs', d.activeLogs);
     setIf('sTools', d.activeTools);
     setIf('sRev', '₦'+fmt(d.revenue));
-    setIf('sVisits', fmt(d.visitors));
     setIf('sPendingReceipts', d.pendingReceipts);
     setIf('sOpenSupport', d.openSupport);
     setIf('sLogsValue', '₦'+fmt(d.logsValue||0));
@@ -3880,7 +3868,7 @@ async function showInventoryBreakdown(kind) {
 }
 async function loadDashboard() {
   try {
-    const [users,logs,txns,visits]=await Promise.all([aFetch('/api/admin/users'),aFetch('/api/admin/logs'),aFetch('/api/admin/transactions'),aFetch('/api/admin/visits').catch(()=>({visitors:0}))]);
+    const [users,logs,txns]=await Promise.all([aFetch('/api/admin/users'),aFetch('/api/admin/logs'),aFetch('/api/admin/transactions')]);
     cachedUsers=users;
     document.getElementById('sUsers').textContent=users.length;
     document.getElementById('sLogs').textContent=logs.filter(l=>l.type==='log'&&l.available).length;
@@ -3902,7 +3890,6 @@ async function loadDashboard() {
     document.getElementById('sToolsValue').textContent='₦'+fmt(toolsValue);
     const rev=txns.filter(t=>t.type==='purchase'&&t.status==='success').reduce((s,t)=>s+t.amount,0);
     document.getElementById('sRev').textContent='₦'+fmt(rev);
-    document.getElementById('sVisits').textContent=fmt(visits.visitors||0);
     loadSystemErrors();
     aFetch('/api/admin/receipts').then(r=>{ document.getElementById('sPendingReceipts').textContent=r.length; }).catch(()=>{});
     aFetch('/api/admin/support').then(s=>{ document.getElementById('sOpenSupport').textContent=s.filter(x=>x.status!=='resolved').length; }).catch(()=>{});
@@ -6402,22 +6389,6 @@ function timeAgo(date) {
   if (mins < 60) return mins + 'm ago';
   const hrs = Math.round(mins / 60);
   return hrs + 'h ago';
-}
-async function loadActiveUsersAdmin() {
-  const tbody = document.getElementById('activeUsersBody');
-  try {
-    const users = await aFetch('/api/admin/active-users');
-    document.getElementById('activeUsersCount').textContent = users.length;
-    if (!users.length) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--t2);padding:20px">No users active in the last 24 hours</td></tr>'; return; }
-    tbody.innerHTML = users.map(u => {
-      const avatar = u.profilePicture ? `<img src="${esc(u.profilePicture)}" class="user-avatar-thumb"/>` : `<div class="user-avatar-thumb user-avatar-fallback">${esc((u.name||'?')[0].toUpperCase())}</div>`;
-      return `<tr>
-      <td><div style="display:flex;align-items:center;gap:8px">${avatar}<strong>${esc(u.name)}</strong></div></td>
-      <td style="color:var(--t2)">${esc(u.email)}</td>
-      <td><span class="badge b-green"><svg class="icon i-dot" aria-hidden="true"><use href="#i-dot"/></svg> ${timeAgo(u.lastActiveAt)}</span></td>
-    </tr>`;
-    }).join('');
-  } catch(e){tbody.innerHTML=`<tr><td colspan="3" style="color:var(--red);padding:16px">${e.message}</td></tr>`;}
 }
 async function loadUsers() {
   const tbody=document.getElementById('usersBody');
