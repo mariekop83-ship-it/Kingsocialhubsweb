@@ -131,11 +131,10 @@
     .svc-purple{background:#faf5ff;color:#9333ea}
 
     /* ── TRUST STATS STRIP (compact) ───────── */
-    .dsh-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+    .dsh-stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:0}
     .dsh-stat-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 6px;text-align:center;border-bottom:1px solid var(--border)}
-    .dsh-stat-cell:nth-child(-n+3){border-bottom:1px solid var(--border)}
-    .dsh-stat-cell:nth-last-child(-n+3){border-bottom:none}
-    .dsh-stat-cell:not(:nth-child(3n)){border-right:1px solid var(--border)}
+    .dsh-stat-cell:nth-child(odd){border-right:1px solid var(--border)}
+    .dsh-stat-cell:nth-last-child(-n+2){border-bottom:none}
     .dsh-stat-num{font-size:17px;font-weight:900;color:var(--text);line-height:1.15;display:flex;align-items:center;gap:3px}
     .dsh-stat-num svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     .dsh-stat-label{font-size:10.5px;font-weight:700;color:var(--text2);display:flex;align-items:center;gap:3px}
@@ -397,8 +396,6 @@
       <div class="dsh-stat-cell"><div class="dsh-stat-num" id="dshStatListings">—</div><div class="dsh-stat-label">Listings</div></div>
       <div class="dsh-stat-cell"><div class="dsh-stat-num">100%</div><div class="dsh-stat-label">Verified</div></div>
       <div class="dsh-stat-cell"><div class="dsh-stat-num"><svg><use href="#i-zap"/></svg></div><div class="dsh-stat-label">Instant</div></div>
-      <div class="dsh-stat-cell"><div class="dsh-stat-num" id="dshStatVisitors">—</div><div class="dsh-stat-label">Visitors</div></div>
-      <div class="dsh-stat-cell"><div class="dsh-stat-num" id="dshStatActive">—</div><div class="dsh-stat-label"><span class="dsh-stat-dot"></span>Active Now</div></div>
     </div>
   </div>
 
@@ -654,15 +651,6 @@
       setIf('dshStatMembers', Number(stats.totalUsers||0).toLocaleString('en-NG'));
       setIf('dshStatListings', Number((stats.activeLogs||0)+(stats.activeTools||0)).toLocaleString('en-NG'));
     }catch{}
-    try{
-      const vRes=await fetch('/api/visit');
-      const v=await vRes.json();
-      setIf('dshStatVisitors', Number(v.visitors||0).toLocaleString('en-NG'));
-    }catch{}
-    try{
-      const active=await apiFetch('/api/active-users');
-      setIf('dshStatActive', Number(active.count||0).toLocaleString('en-NG'));
-    }catch{}
   }
 
   // ── Contact & Support card — Channel / Community / Admin, admin-configurable ───
@@ -876,7 +864,10 @@
     .dsh-ads-track.is-single .dsh-ad-media{width:45%;aspect-ratio:auto;min-height:150px;flex-shrink:0}
     .dsh-ads-track.is-single .dsh-ad-body{flex:1}
     @media (max-width:560px){.dsh-ads-track.is-single .dsh-ad{flex-direction:column}.dsh-ads-track.is-single .dsh-ad-media{width:100%;aspect-ratio:16/9;min-height:0}}
-  </style>
+      /* Stats: 4 cells (visitors and active-now removed) in a 2 x 2 grid */
+    .dsh-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+    @media (max-width:380px){.dsh-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}}
+</style>
 <script>
 (function(){
   var token=null;try{token=localStorage.getItem('ksl_token');}catch(e){}
