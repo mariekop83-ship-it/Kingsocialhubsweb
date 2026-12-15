@@ -239,7 +239,31 @@ tr:hover td{background:rgba(255,255,255,.035)}
 .adm-drawer.open{visibility:visible!important;pointer-events:auto!important}
 .adm-drawer-close{width:42px!important;height:42px!important;font-size:26px!important;line-height:1!important;display:inline-flex!important;align-items:center;justify-content:center;flex-shrink:0;color:var(--t1)!important;touch-action:manipulation}
 @media(min-width:901px){.adm-drawer,.drawer-backdrop{display:none!important}}
-</style>
+    /* ── Ads tab: stay inside the screen, cards instead of a wide table ── */
+    .ad-tab, .ad-tab > .sec{min-width:0;max-width:100%;box-sizing:border-box}
+    .ad-tab{overflow-x:hidden}
+    .ad-tab input[type=text],.ad-tab textarea,.ad-tab select{width:100%;max-width:100%;box-sizing:border-box}
+    .ad-hint{font-size:12px;color:var(--t2);margin-top:4px}
+    .ad-preview{display:block;width:100%;max-width:360px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin:8px 0 12px;border:1px solid var(--border)}
+    .ad-form-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px}
+    .ad-form-actions .btn-gold{width:auto;min-height:44px}
+    .ad-form-actions .btn-sm{min-height:44px}
+    .ad-list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+    .ad-empty{padding:20px;text-align:center;color:var(--t2);border:1px dashed var(--border);border-radius:12px}
+    .ad-card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;min-width:0}
+    .ad-card.is-off{opacity:.6}
+    .ad-card-media{aspect-ratio:16/9;background:var(--bg3,#171a20);display:flex;align-items:center;justify-content:center;font-size:30px}
+    .ad-card-media img{width:100%;height:100%;object-fit:cover;display:block}
+    .ad-card-body{padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+    .ad-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .ad-card-title{font-weight:700;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere;min-width:0}
+    .ad-card-link{font-size:12px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ad-card-date{font-size:11.5px;color:var(--t2)}
+    .ad-card-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+    .ad-card-actions .btn-sm{min-height:40px;flex:1 1 auto}
+    .ad-danger{background:var(--red)!important;color:#fff!important}
+    @media (max-width:640px){.ad-tab .btn-gold{width:100%}.ad-form-actions .btn-gold,.ad-form-actions .btn-sm{width:100%}}
+  </style>
 <link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c">
 </head>
 <body>
@@ -2628,24 +2652,24 @@ async function mkCatSave(n,i){
         </div>
       </div>
     </div>
-    <div id="tab-ads" class="tab-panel">
+    <div id="tab-ads" class="tab-panel ad-tab">
       <div class="sec">
- <div class="sec-title"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> Post New Ad</div>
- <div class="info-box"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> Every active ad appears at the <b>top of the customer dashboard</b>, neatly arranged as picture cards (one ad fills the width; several scroll side by side). Add a picture for best results. Removed ads disappear from the dashboard immediately.</div>
-        <div class="fg"><label>Ad Title (optional caption)</label><input type="text" id="adTitle" placeholder="e.g. 50% Off All Twitter Logs This Week!"/></div>
-        <div class="fg"><label>Destination Link * (where the ad takes users when clicked)</label><input type="url" id="adLink" placeholder="# or any URL"/></div>
-        <div class="fg"><label>Ad Image (optional)</label><input type="file" id="adImage" accept="image/*"/></div>
- <button class="btn-gold" onclick="addAd()"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> Post Ad</button>
+        <div class="sec-title" id="adFormTitle"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> <span id="adFormTitleText">Post New Ad</span></div>
+        <div class="info-box"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> Every active ad appears at the <b>top of the customer dashboard</b>. One ad fills the width; several sit side by side. Add a picture for best results.</div>
+        <div class="fg"><label for="adTitle">Title (optional)</label><input type="text" id="adTitle" maxlength="120" placeholder="e.g. 50% Off All Twitter Logs This Week!"/></div>
+        <div class="fg"><label for="adLink">Destination link *</label><input type="text" id="adLink" maxlength="500" placeholder="https://... or # for no link" autocomplete="off"/></div>
+        <div class="fg"><label for="adImage">Picture (optional)</label><input type="file" id="adImage" accept="image/*" onchange="adPreviewPick()"/>
+          <div id="adImgHint" class="ad-hint"></div></div>
+        <img id="adPreview" class="ad-preview" alt="" style="display:none"/>
+        <div class="ad-form-actions">
+          <button class="btn-gold" type="button" id="adSaveBtn" onclick="addAd()"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg> <span id="adSaveText">Post Ad</span></button>
+          <button class="btn-sm" type="button" id="adCancelBtn" onclick="cancelAdEdit()" style="display:none">Cancel</button>
+        </div>
         <div id="addAdFb" class="fb"></div>
       </div>
       <div class="sec">
- <div class="sec-title"><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> Active & Past Ads (<span id="adsCount">0</span>)</div>
-        <div class="tbl-wrap">
-          <table>
-            <thead><tr><th>Img</th><th>Title</th><th>Link</th><th>Status</th><th>Posted</th><th>Actions</th></tr></thead>
-            <tbody id="adsBody"><tr><td colspan="6" style="text-align:center;padding:24px"><div class="spin" style="margin:0 auto"></div></td></tr></tbody>
-          </table>
-        </div>
+        <div class="sec-title"><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> Your ads (<span id="adsCount">0</span>)</div>
+        <div id="adsList" class="ad-list"><div class="ad-empty">Loading…</div></div>
       </div>
     </div>
     <!-- ══ EMAIL DELIVERY DASHBOARD ══ -->
@@ -3230,7 +3254,7 @@ function switchTab(name,el) {
   if(name==='boost')        { [bAdmLoad,bAdmSyncStatus,bAdmAudit,bAdmLoadServices,bAdmLoadOrders].forEach(fn=>{ try{ fn(); }catch(err){ console.error('boost tab loader failed',err); } }); }
   if(name==='badges')       loadBadgesAdmin();
   if(name==='fraud')        { loadSuspiciousEmails(); loadReferralClusters(); }
-  if(name==='ads')          loadAds();
+  if(name==='ads')          { loadAds(); }
   if(name==='giveaways')    loadGiveaways();
   if(name==='notifbar')     nbLoad();
   if(name==='weeklyreward') initWeeklyReward();
@@ -4887,51 +4911,89 @@ async function delItem(id) {
   catch(e){ alert('Error: '+e.message); }
 }
 // ── ADS ─────────────────────────────────────────────────────────
+let adsCache=[];
+let adEditingId=null;
+const adEsc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function adSafeUrl(u){ return /^(https?:\/\/|\/(?!\/))/i.test(String(u||'')) ? String(u) : ''; }
+function adSetEditMode(ad){
+  adEditingId = ad ? String(ad._id) : null;
+  document.getElementById('adFormTitleText').textContent = ad ? 'Edit ad' : 'Post New Ad';
+  document.getElementById('adSaveText').textContent = ad ? 'Save changes' : 'Post Ad';
+  document.getElementById('adCancelBtn').style.display = ad ? '' : 'none';
+  document.getElementById('adTitle').value = ad ? (ad.title||'') : '';
+  document.getElementById('adLink').value = ad ? (ad.link||'') : '';
+  document.getElementById('adImage').value = '';
+  document.getElementById('adImgHint').textContent = ad ? 'Leave the picture empty to keep the current one.' : '';
+  const prev = document.getElementById('adPreview');
+  const src = ad ? adSafeUrl(ad.imageUrl) : '';
+  prev.src = src; prev.style.display = src ? 'block' : 'none';
+  setFb(document.getElementById('addAdFb'),'','');
+}
+function adPreviewPick(){
+  const f = document.getElementById('adImage').files[0];
+  const prev = document.getElementById('adPreview');
+  if (!f) { if (adEditingId) { const ad=adsCache.find(x=>String(x._id)===adEditingId); adSetEditMode(ad||null); } else { prev.style.display='none'; } return; }
+  prev.src = URL.createObjectURL(f); prev.style.display = 'block';
+}
 async function loadAds() {
-  const tbody=document.getElementById('adsBody');
-  if(!tbody) return;
+  const list=document.getElementById('adsList');
+  if(!list) return;
   try {
     const ads=await aFetch('/api/admin/ads');
+    adsCache=ads;
     document.getElementById('adsCount').textContent=ads.length;
-    if(!ads.length){tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--t2);padding:24px">No ads posted yet</td></tr>';return;}
-    tbody.innerHTML=ads.map(a=>`<tr>
-      <td>${a.imageUrl?`<img src="${a.imageUrl}" class="thumb"/>`:`<div class="thumb"><svg class="icon i-megaphone" aria-hidden="true"><use href="#i-megaphone"/></svg></div>`}</td>
-      <td><strong>${esc(a.title||'—')}</strong></td>
-      <td>
-        <div class="link-cell">
-          <span class="link-text" title="${esc(a.link)}">${esc((a.link||'').substring(0,30))}${(a.link||'').length>30?'...':''}</span>
-          <button class="link-copy-btn" onclick="copyRaw('${esc(a.link)}',this,'Copy')">Copy</button>
+    if(!ads.length){ list.innerHTML='<div class="ad-empty">No ads yet. Post your first one above.</div>'; return; }
+    list.innerHTML=ads.map(a=>{
+      const img=adSafeUrl(a.imageUrl);
+      const id=adEsc(a._id);
+      return `<div class="ad-card${a.active?'':' is-off'}">
+        <div class="ad-card-media">${img?`<img src="${adEsc(img)}" alt="" loading="lazy"/>`:'<span>📢</span>'}</div>
+        <div class="ad-card-body">
+          <div class="ad-card-top"><span class="ad-card-title">${adEsc(a.title||'(no title)')}</span>
+            <span class="badge ${a.active?'b-green':'b-red'}">${a.active?'Showing':'Hidden'}</span></div>
+          <div class="ad-card-link" title="${adEsc(a.link)}">${adEsc(a.link||'')}</div>
+          <div class="ad-card-date">Posted ${new Date(a.createdAt).toLocaleDateString('en-NG')}</div>
+          <div class="ad-card-actions">
+            <button class="btn-sm" type="button" onclick="editAd('${id}')">Edit</button>
+            ${a.active
+              ?`<button class="btn-sm" type="button" onclick="toggleAd('${id}',false)">Hide</button>`
+              :`<button class="btn-sm" type="button" onclick="toggleAd('${id}',true)">Show</button>`}
+            <button class="btn-sm ad-danger" type="button" onclick="deleteAd('${id}')">Delete</button>
+          </div>
         </div>
-      </td>
-      <td><span class="badge ${a.active?'b-green':'b-red'}">${a.active?'Active':'Removed'}</span></td>
-      <td style="color:var(--t2);font-size:12px">${new Date(a.createdAt).toLocaleDateString('en-NG')}</td>
-      <td><div class="act">
-        ${a.active?`<button class="btn-del" onclick="toggleAd('${a._id}',false)"><svg class="icon i-ban" aria-hidden="true"><use href="#i-ban"/></svg> Remove</button>`:`<button class="btn-cred" onclick="toggleAd('${a._id}',true)"><svg class="icon i-check-circle" aria-hidden="true"><use href="#i-check-circle"/></svg> Restore</button>`}
-        <button class="btn-del" onclick="deleteAd('${a._id}')"><svg class="icon i-trash" aria-hidden="true"><use href="#i-trash"/></svg> Delete</button>
-      </div></td>
-    </tr>`).join('');
-  } catch(e){tbody.innerHTML=`<tr><td colspan="6" style="color:var(--red);padding:16px">${e.message}</td></tr>`;}
+      </div>`;
+    }).join('');
+  } catch(e){ list.innerHTML=`<div class="ad-empty" style="color:var(--red)">${adEsc(e.message)}</div>`; }
 }
+function editAd(id){
+  const ad=adsCache.find(x=>String(x._id)===String(id));
+  if(!ad) return;
+  adSetEditMode(ad);
+  document.getElementById('adFormTitle').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function cancelAdEdit(){ adSetEditMode(null); }
 async function addAd() {
   const fb=document.getElementById('addAdFb');
-  const title=gv('adTitle'),link=gv('adLink');
+  const title=gv('adTitle'), link=gv('adLink');
   const img=document.getElementById('adImage').files[0];
-  if(!link) return setFb(fb,'Destination link is required','err');
+  if(!link) return setFb(fb,'Destination link is required (use # if there is no link).','err');
   const fd=new FormData();
-  fd.append('title',title);fd.append('link',link);
+  fd.append('title',title); fd.append('link',link);
   if(img) fd.append('image',img);
+  const editing=adEditingId;
+  const url = editing ? '/api/admin/ads/'+editing : '/api/admin/ads';
+  const method = editing ? 'PUT' : 'POST';
   const pbarAd = progressBarFor(fb);
   setFb(fb,'Uploading... 0%','');
   pbarAd.show();
   try {
-    await aFetchUpload('/api/admin/ads','POST',fd,(pct)=>{ pbarAd.set(pct); setFb(fb, pct<100?`Uploading... ${pct}%`:'Processing...',''); });
+    await aFetchUpload(url, method, fd, (pct)=>{ pbarAd.set(pct); setFb(fb, pct<100?`Uploading... ${pct}%`:'Processing...',''); });
     pbarAd.hide();
- setFb(fb,' Ad posted! It will now display for users.','ok');
-    document.getElementById('adTitle').value='';
-    document.getElementById('adLink').value='';
-    document.getElementById('adImage').value='';
+    const msg = editing ? 'Ad updated.' : 'Ad posted! It now shows at the top of the customer dashboard.';
+    adSetEditMode(null);
+    setFb(fb, msg, 'ok');
     loadAds();
- } catch(e){pbarAd.hide();setFb(fb,' '+e.message,'err');}
+  } catch(e){ pbarAd.hide(); setFb(fb,' '+e.message,'err'); }
 }
 async function toggleAd(id,active) {
   try { await aFetch(`/api/admin/ads/${id}`,'PUT',{active:String(active)}); loadAds(); }
