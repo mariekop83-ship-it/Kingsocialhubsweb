@@ -906,6 +906,41 @@ tr:hover td{background:rgba(255,255,255,.035)}
         <div id="wpMeta" style="font-size:12px;color:var(--t2);margin-top:12px"></div>
       </div>
     </div>
+    <div id="tab-marketplacenotice" class="tab-panel">
+      <div class="sec">
+        <div class="sec-title"><svg class="icon i-alert-triangle" aria-hidden="true"><use href="#i-alert-triangle"/></svg> Marketplace Entry Notice</div>
+        <div class="info-box"><svg class="icon i-pin" aria-hidden="true"><use href="#i-pin"/></svg>
+          This box pops up when a customer enters the marketplace. Edit the title, the text and the points below. Changes apply to customers within about a minute, no redeploy needed. Each point goes on its own line.</div>
+        <div class="form-row">
+          <div class="fg"><label>Notice status</label>
+            <button class="btn-gold" type="button" id="mnToggle" onclick="mnToggle()" style="width:100%">…</button></div>
+        </div>
+        <div class="form-row">
+          <div class="fg" style="max-width:120px"><label>Icon (emoji)</label><input type="text" id="mnIcon" maxlength="8"/></div>
+          <div class="fg" style="flex:2"><label>Title</label><input type="text" id="mnTitle" maxlength="80"/></div>
+        </div>
+        <div class="form-row"><div class="fg" style="flex:2"><label>Intro text</label><textarea id="mnIntro" rows="2" maxlength="400"></textarea></div></div>
+        <div class="form-row"><div class="fg" style="flex:2"><label>Points (one per line)</label><textarea id="mnBullets" rows="6" maxlength="3000"></textarea>
+          <div style="font-size:12px;color:var(--t2);margin-top:4px">Up to 12 points, each up to 220 characters. Leave a line empty to skip it.</div></div></div>
+        <div class="form-row"><div class="fg" style="flex:2"><label>Closing line (bold, optional)</label><textarea id="mnClosing" rows="2" maxlength="220"></textarea></div></div>
+        <div class="form-row">
+          <div class="fg"><label>Main button text</label><input type="text" id="mnAccept" maxlength="50"/></div>
+          <div class="fg"><label>Back link text</label><input type="text" id="mnBack" maxlength="50"/></div>
+        </div>
+        <div class="fg"><label>How often to show it</label>
+          <select id="mnFreq">
+            <option value="session">Once per visit (each time someone opens the browser tab)</option>
+            <option value="every">Every time the marketplace loads</option>
+          </select></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn-gold" type="button" onclick="mnSave()" style="width:auto">Save Notice</button>
+          <button class="btn-sm" type="button" onclick="mnPreview()">Preview</button>
+          <button class="btn-sm" type="button" style="background:var(--red)" onclick="mnReset()">Reset to Defaults</button>
+        </div>
+        <div id="mnFb" class="fb"></div>
+        <div id="mnMeta" style="font-size:12px;color:var(--t2);margin-top:12px"></div>
+      </div>
+    </div>
     <div id="tab-tools" class="tab-panel">
       <div class="sec">
  <div class="sec-title"><svg class="icon i-plus" aria-hidden="true"><use href="#i-plus"/></svg> Add New Tool</div>
@@ -3043,6 +3078,7 @@ const ADMIN_NAV = [
     { tab:'ads',           icon:'i-megaphone', label:'Ads',            owner:true },
     { tab:'weeklyreward',  icon:'i-trophy',    label:'Weekly reward',  owner:true },
     { tab:'welcomepopup', icon:'i-zap',       label:'Welcome popup',  owner:true, keywords:'welcome popup whatsapp channel announcement' },
+    { tab:'marketplacenotice', icon:'i-alert-triangle', label:'Marketplace notice', owner:true, keywords:'marketplace notice important warning terms popup entry logs store' },
   ]},
   { group:'System', items:[
     { tab:'notifbar',   icon:'i-bell',           label:'Notifications bar (post, edit, delete)', owner:true,
@@ -3175,6 +3211,7 @@ function switchTab(name,el) {
   if(name==='vtuadm'&&window.vtuAdmLoad) vtuAdmLoad();
   if(name==='kinglogos')    { kLogosLoad(); }
   if(name==='welcomepopup') { wpLoad(); }
+  if(name==='marketplacenotice') { mnLoad(); }
   if(name==='numnotice')    { nnLoad(); }
   if(name==='users')        { loadUsers(); }
   if(name==='credit')       { loadAllUsersFor('qcBody'); refreshCreditUsers(); }
@@ -7543,6 +7580,49 @@ async function m3ShowKeys(id){
   try { const r=await aFetch('/api/admin/market3/orders/'+id+'/keys'); alert((r.userEmail||'')+'\n\n'+((r.keys||[]).join('\n')||'(no keys stored)')); } catch(e){ alert(e.message); }
 }
 
+// ── Marketplace entry notice ──
+let mnToggleOn=true;
+const mnEl=id=>document.getElementById(id);
+function mnRenderToggle(){ const b=mnEl('mnToggle'); b.textContent = mnToggleOn ? 'Notice is ON — tap to disable' : 'Notice is OFF — tap to enable'; b.style.background = mnToggleOn ? '' : 'var(--red)'; }
+function mnToggle(){ mnToggleOn=!mnToggleOn; mnRenderToggle(); }
+function mnFill(s){
+  mnToggleOn=!!s.enabled; mnRenderToggle();
+  mnEl('mnIcon').value=s.icon||''; mnEl('mnTitle').value=s.title||''; mnEl('mnIntro').value=s.intro||'';
+  mnEl('mnBullets').value=(s.bullets||[]).join('\n'); mnEl('mnClosing').value=s.closing||'';
+  mnEl('mnAccept').value=s.acceptButtonText||''; mnEl('mnBack').value=s.backButtonText||'';
+  mnEl('mnFreq').value=s.displayFrequency||'session';
+}
+function mnCollect(){
+  return {
+    enabled: mnToggleOn, icon: mnEl('mnIcon').value.trim(), title: mnEl('mnTitle').value.trim(), intro: mnEl('mnIntro').value.trim(),
+    bullets: mnEl('mnBullets').value.split('\n').map(s=>s.trim()).filter(Boolean), closing: mnEl('mnClosing').value.trim(),
+    acceptButtonText: mnEl('mnAccept').value.trim(), backButtonText: mnEl('mnBack').value.trim(), displayFrequency: mnEl('mnFreq').value
+  };
+}
+function mnMeta(d){ mnEl('mnMeta').textContent = d && d.updatedAt ? 'Last saved '+new Date(d.updatedAt).toLocaleString()+(d.updatedBy?' by '+d.updatedBy:'') : 'Using the default notice (nothing saved yet).'; }
+async function mnLoad(){
+  try { const d=await aFetch('/api/admin/marketplace-notice'); mnFill(d.settings); mnMeta(d); }
+  catch(e){ mnEl('mnMeta').textContent='Could not load the notice: '+e.message; }
+}
+async function mnSave(){
+  const fb=mnEl('mnFb');
+  if(!mnEl('mnTitle').value.trim()) return setFb(fb,'The title cannot be empty.','err');
+  if(!mnEl('mnAccept').value.trim()) return setFb(fb,'The main button text cannot be empty.','err');
+  try {
+    const d=await aFetch('/api/admin/marketplace-notice','PUT',mnCollect());
+    mnFill(d.settings); mnMeta(d); setFb(fb,'Saved. Customers will see the new notice within about a minute.','ok');
+  } catch(e){ setFb(fb,e.message,'err'); }
+}
+function mnPreview(){
+  if(window.KSHMarketplaceNotice) window.KSHMarketplaceNotice.preview(mnCollect());
+  else alert('Preview is not available on this page right now.');
+}
+async function mnReset(){
+  if(!confirm('Reset the marketplace notice to the default text?')) return;
+  try { const d=await aFetch('/api/admin/marketplace-notice/reset','POST',{}); mnFill(d.settings); mnMeta(d); setFb(mnEl('mnFb'),'Reset to defaults.','ok'); }
+  catch(e){ setFb(mnEl('mnFb'),e.message,'err'); }
+}
+
 // ── Welcome popup settings ──
 let wpToggleOn=false;
 const wpEl=id=>document.getElementById(id);
@@ -7676,5 +7756,6 @@ async function refundOtpSuiteOrder(){const id=prompt('Paste the SMS-COOL order I
 </script>
 <script src="/js/admin-king.js?v=3"></script>
 <script src="/js/admin-vtu.js?v=1"></script>
+<script src="/marketplace-notice.js?v=1" defer></script>
 </body>
 </html>
