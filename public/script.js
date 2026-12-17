@@ -3667,7 +3667,7 @@ async function checkPaymentMethodSettings() {
     window.KLS_GATEWAYS = data.gateways || null;
     window.KLS_VA_GATEWAYS = data.vaGateways || null;
     renderVAGatewayChooser();
-    const gwList = data.gateways ? ['flutterwave', 'paystack', 'korapay'].filter(g => data.gateways[g] && data.gateways[g].available) : null;
+    const gwList = data.gateways ? ['flutterwave', 'paystack', 'korapay', 'bachs'].filter(g => data.gateways[g] && data.gateways[g].available) : null;
     const noGateway = !!gwList && gwList.length === 0;
     renderGatewayChooser(data.gateways, data.defaultGateway);
     const plOff   = (data.paymentlink && data.paymentlink.enabled === false) || noGateway;
@@ -3677,7 +3677,7 @@ async function checkPaymentMethodSettings() {
         plCard.onclick = null; plCard.onkeydown = null;
         if (plBtn) plBtn.disabled = true;
         if (plNote) {
- plNote.textContent = ' ' + ((data.paymentlink && data.paymentlink.disabledMessage) || (noGateway && data.gateways && (data.gateways.flutterwave.disabledMessage || data.gateways.paystack.disabledMessage || (data.gateways.korapay && data.gateways.korapay.disabledMessage))) || 'Payment Link is temporarily unavailable — please use Bank Transfer instead.');
+ plNote.textContent = ' ' + ((data.paymentlink && data.paymentlink.disabledMessage) || (noGateway && data.gateways && (data.gateways.flutterwave.disabledMessage || data.gateways.paystack.disabledMessage || (data.gateways.korapay && data.gateways.korapay.disabledMessage) || (data.gateways.bachs && data.gateways.bachs.disabledMessage))) || 'Payment Link is temporarily unavailable — please use Bank Transfer instead.');
           plNote.style.display = 'block';
         }
       } else {
@@ -4005,11 +4005,11 @@ const selectedPlMethod = 'banktransfer';
 // The admin switches each gateway on/off. This shows the customer only what is currently on:
 // two on -> a picker, one on -> used silently, none on -> Payment Link greys out.
 let selectedGateway = '';
-const GATEWAY_NAMES = { flutterwave: 'Flutterwave', paystack: 'Paystack', korapay: 'Korapay' };
+const GATEWAY_NAMES = { flutterwave: 'Flutterwave', paystack: 'Paystack', korapay: 'Korapay', bachs: 'Bachs' };
 function gatewayName() { return GATEWAY_NAMES[selectedGateway] || 'our secure payment partner'; }
 function renderGatewayChooser(gateways, defaultGateway) {
   const box = document.getElementById('depGatewayChooser');
-  const avail = ['flutterwave', 'paystack', 'korapay'].filter(g => gateways && gateways[g] && gateways[g].available);
+  const avail = ['flutterwave', 'paystack', 'korapay', 'bachs'].filter(g => gateways && gateways[g] && gateways[g].available);
   if (!avail.includes(selectedGateway)) selectedGateway = avail.includes(defaultGateway) ? defaultGateway : (avail[0] || '');
   if (!box) return;
   if (avail.length < 2) { box.style.display = 'none'; box.innerHTML = ''; return; }
@@ -4108,7 +4108,7 @@ function startPaymentLinkCheckout() {
   else if (amount >= 1000 && amount <= 9999) fee = 50;
   else if (amount >= 10000) fee = 100;
   const charged = amount + fee;
- document.getElementById('depPlConfirmMethod').textContent = ' ' + gatewayName() + (selectedGateway === 'paystack' ? ' (Card / Bank / USSD)' : ' (Bank / Card / OPay)');
+ document.getElementById('depPlConfirmMethod').textContent = ' ' + gatewayName() + (selectedGateway === 'paystack' ? ' (Card / Bank / USSD)' : (selectedGateway === 'bachs' ? ' (Card / Bank Transfer)' : ' (Bank / Card / OPay)'));
   const feeEl = document.getElementById('depPlConfirmFee');
   const chargeEl = document.getElementById('depPlConfirmCharge');
   if (feeEl) feeEl.textContent = '₦' + fmtNGNn(fee);

@@ -1191,6 +1191,20 @@ tr:hover td{background:rgba(255,255,255,.035)}
             <div id="gwFeedbackKorapay" class="form-feedback"></div>
             <p style="font-size:.74rem;color:var(--t2);margin:6px 0 0">Needs <code>KORAPAY_SECRET_KEY</code> in Render. Webhook URL (paste in Korapay dashboard &rarr; Settings &rarr; API Configuration): <code id="gwHookKorapay"></code></p>
           </div>
+          <div class="pm-row" style="margin-top:10px">
+            <div class="pm-row-head">
+              <span class="pm-row-title">Bachs <small id="gwStatusBachs" style="font-weight:500;color:var(--t2)"></small></span>
+              <label class="pm-switch">
+                <input type="checkbox" id="gwToggleBachs" onchange="toggleGateway('bachs', this.checked)"/>
+                <span class="pm-slider"></span>
+              </label>
+            </div>
+            <div class="fg"><label>Message shown to users when off</label><input type="text" id="gwMsgBachs" placeholder="e.g. Bachs is under maintenance — please use another option."/></div>
+            <button class="btn-secondary" onclick="saveGatewayMessage('bachs')">Save Message</button>
+            <div id="gwFeedbackBachs" class="form-feedback"></div>
+            <p style="font-size:.74rem;color:var(--t2);margin:6px 0 0">Needs <code>BACHS_SECRET_KEY</code> and <code>BACHS_WEBHOOK_SECRET</code> in Render. Webhook URL (paste in Bachs &rarr; Developer Portal &rarr; Webhooks, events <code>collection.succeeded</code> + <code>checkout.completed</code>): <code id="gwHookBachs"></code></p>
+            <p id="gwNoteBachs" style="font-size:.74rem;color:var(--t2);margin:4px 0 0"></p>
+          </div>
         </div>
         <div class="pm-row" id="pmRowPaymentlink">
           <div class="pm-row-head">
@@ -5086,7 +5100,7 @@ async function loadPaymentMethodsAdmin() {
 async function loadGatewaysAdmin() {
   try {
     const g = await aFetch('/api/admin/payment-gateways');
-    [['flutterwave','Flutterwave'],['paystack','Paystack'],['korapay','Korapay']].forEach(([key, name]) => {
+    [['flutterwave','Flutterwave'],['paystack','Paystack'],['korapay','Korapay'],['bachs','Bachs']].forEach(([key, name]) => {
       const st = g[key] || {};
       const toggle = document.getElementById('gwToggle' + name);
       const msg = document.getElementById('gwMsg' + name);
@@ -5097,10 +5111,17 @@ async function loadGatewaysAdmin() {
       if (status) status.textContent = !st.configured ? '— API keys NOT set on server' : (st.enabled ? '— ON' : '— OFF');
       if (hook) hook.textContent = (g.webhookUrls && g.webhookUrls[key]) || ('/api/webhooks/' + key);
     });
+    const bachsNote = document.getElementById('gwNoteBachs');
+    if (bachsNote) {
+      const b = g.bachs || {};
+      bachsNote.textContent = !b.configured ? '' : (g.bachsWebhookSecretSet
+        ? ('Mode: ' + (g.bachsMode === 'sandbox' ? 'SANDBOX (test payments only)' : 'LIVE') + ' — webhook secret is set.')
+        : '⚠ BACHS_WEBHOOK_SECRET is not set — payments will only be credited by the automatic check, not instantly. Add it in Render.');
+    }
   } catch (e) { console.error('Failed to load payment gateways', e); }
 }
 async function toggleGateway(gateway, enabled) {
-  const name = gateway === 'paystack' ? 'Paystack' : (gateway === 'korapay' ? 'Korapay' : 'Flutterwave');
+  const name = gateway === 'paystack' ? 'Paystack' : (gateway === 'korapay' ? 'Korapay' : (gateway === 'bachs' ? 'Bachs' : 'Flutterwave'));
   const fb = document.getElementById('gwFeedback' + name);
   setFb(fb, 'Saving...', '');
   try {
@@ -5114,7 +5135,7 @@ async function toggleGateway(gateway, enabled) {
   }
 }
 async function saveGatewayMessage(gateway) {
-  const name = gateway === 'paystack' ? 'Paystack' : (gateway === 'korapay' ? 'Korapay' : 'Flutterwave');
+  const name = gateway === 'paystack' ? 'Paystack' : (gateway === 'korapay' ? 'Korapay' : (gateway === 'bachs' ? 'Bachs' : 'Flutterwave'));
   const fb = document.getElementById('gwFeedback' + name);
   setFb(fb, 'Saving...', '');
   try {
