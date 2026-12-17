@@ -93,7 +93,7 @@
       '<div class="ksh-submenu" id="kshBoostSub"><a class="ksh-sub-link" href="/boost1">Boost 1</a><a class="ksh-sub-link" href="/boost2">Boost 2</a></div>' +
       '<div class="ksh-drawer-label">Learn</div><a class="ksh-drawer-link" href="/tutorials">📚 <span>Tutorials</span></a>' +
       '<div class="ksh-drawer-label">Account</div><a class="ksh-drawer-link" href="/purchases">📦 <span>My Orders</span></a><a class="ksh-drawer-link" href="/deposit">💰 <span>Wallet / Add Money</span></a>' +
-      '<a class="ksh-drawer-link" href="/transactions">📊 <span>Transactions</span></a><a class="ksh-drawer-link" href="/vtu">📱 <span>Airtime & Data</span></a>' +
+      '<a class="ksh-drawer-link" href="/transactions">📊 <span>Transactions</span></a><a class="ksh-drawer-link" href="/vtu">📱 <span>Airtime & Data</span></a><a class="ksh-drawer-link" href="/activation">🔑 <span>Activation Code</span></a>' +
       '<a class="ksh-drawer-link" href="/settings">👤 <span>My Profile & Settings</span></a><div class="ksh-drawer-label">Support</div>' +
       '<a class="ksh-drawer-link" href="/support">💬 <span>Contact Support</span></a><a class="ksh-drawer-link" href="/help">❓ <span>Help Center</span></a><a class="ksh-drawer-link" href="/about">ℹ️ <span>About</span></a>' +
       '<button class="ksh-drawer-link" id="kshLogout" type="button">🚪 <span>Log Out</span></button>';
