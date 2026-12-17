@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css?v=20260910a"/>
   <link rel="stylesheet" href="theme.css?v=20260910a"/>
-  <link rel="stylesheet" href="css/layout-polish.css?v=20260910a"/>  <meta name="theme-color" content="#f5c518"/>
+  <link rel="stylesheet" href="css/layout-polish.css?v=20260910a"/>  <meta name="theme-color" content="#16a34a"/>
 
   <script>
     (function(){
@@ -35,12 +35,17 @@
   </script>
 
   <style>
+    /* King Social Hub green, same as the header and admin panel */
+    .ac-wrap,.ac-mine,.ac-ov{--gold:#22c55e;--gold2:#16a34a;--gold3:#4ade80;--blue:#22c55e}
     .ac-wrap{max-width:460px;margin:20px auto 0}
+    .nav-inner .btn-primary{white-space:nowrap;flex-shrink:0;padding:8px 12px!important;font-size:12.5px!important}
+    .ac-wrap-list{display:flex;flex-direction:column;gap:16px}
+    .ac-title{font-size:19px;font-weight:800;color:var(--t1)}
     .ac-card{background:var(--card);border:1px solid var(--border2);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:14px}
     .ac-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.4px}
     .ac-credit{font-size:34px;font-weight:900;color:var(--t1);font-family:Sora,sans-serif;line-height:1.1}
     .ac-credit span{font-size:14px;color:var(--t2);font-weight:600}
-    .ac-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .ac-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
     .ac-row>div{background:var(--bg4);border-radius:10px;padding:12px}
     .ac-lbl{font-size:11.5px;color:var(--t2);font-weight:600}
     .ac-val{font-size:17px;font-weight:800;color:var(--t1);margin-top:2px}
@@ -85,6 +90,15 @@
 <link rel="stylesheet" href="/css/ksh-header-clean.css?v=20261022b">
 <script src="/js/ksh-menu-guard.js?v=20261022b" defer></script>
 <link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c">
+  <link rel="stylesheet" href="/css/king-brand.css?v=20261022">
+  <script defer src="/js/king-brand.js?v=20261022"></script>
+  <link rel="stylesheet" href="/css/king-mobile-polish.css?v=1">
+  <link rel="stylesheet" href="/css/king-glass-ui.css?v=1">
+  <link rel="stylesheet" href="/css/page-transitions.css?v=1">
+  <link rel="stylesheet" href="/css/responsive-device-fit.css?v=1">
+  <link rel="stylesheet" href="/css/ksh-header-clean.css?v=20261022b">
+  <script src="/js/ksh-menu-guard.js?v=20261022b" defer></script>
+  <link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c">
 </head>
 <body>
 <!-- Shared UI icon sprite (replaces emoji site-wide) — referenced via <svg class="icon i-NAME"><use href="#i-NAME"/></svg> -->
@@ -180,7 +194,7 @@
         <span class="brand-full">Activation code</span>
       </div>
     </a>
- <a href="/dashboard" class="btn-primary" style="padding:8px 16px;font-size:13.5px;text-decoration:none"><svg class="icon i-arrow-left" aria-hidden="true"><use href="#i-arrow-left"/></svg> Back to King Social Hub</a>
+ <a href="/dashboard" class="btn-primary" style="padding:8px 16px;font-size:13.5px;text-decoration:none"><svg class="icon i-arrow-left" aria-hidden="true"><use href="#i-arrow-left"/></svg> Dashboard</a>
   </div>
 </nav>
 
@@ -220,9 +234,62 @@
   let acData = null;
   let acRevealCodeText = '';
 
-  async function loadActivationPage() {
+  let acListData = null;
+  const acListMode = !acSlug || acSlug === 'activation' || /^\/activation\/?$/.test(location.pathname);
+
+  // /activation: one normal page that lists every activation code on sale
+  async function loadActivationList() {
     const wrap = document.getElementById('acWrap');
-    if (!acSlug) { wrap.innerHTML = '<div class="ac-empty">This activation link does not exist.</div>'; return; }
+    try {
+      acListData = await req('/api/activation', 'GET', null, acLoggedIn);
+      document.title = 'Activation codes — King Social Hub';
+      document.getElementById('acHeroTitle').textContent = 'Activation codes';
+      document.getElementById('acHeroDesc').textContent = 'Pick an activation code, pay from your wallet and get your code instantly.';
+      wrap.classList.add('ac-wrap-list');
+      const items = acListData.items || [];
+      if (!items.length) { wrap.innerHTML = '<div class="ac-empty">No activation codes for sale right now. Check back soon.</div>'; }
+      else wrap.innerHTML = items.map(d => {
+        const soldOut = d.remaining <= 0;
+        let btn;
+        if (soldOut) btn = '<button class="ac-buy" disabled>Sold out</button>';
+        else if (!acLoggedIn) btn = `<button class="ac-buy" onclick="acGoLogin()"><svg class="icon i-user" aria-hidden="true"><use href="#i-user"/></svg> Log in to buy</button>`;
+        else btn = `<button class="ac-buy" data-slug="${esc(d.slug)}" onclick="buyActivation('${esc(d.slug)}', this)"><svg class="icon i-cart" aria-hidden="true"><use href="#i-cart"/></svg> Buy for ${acMoney(d.price)}</button>`;
+        return `<div class="ac-card">
+          <div class="ac-chip"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Activation code</div>
+          <div class="ac-title">${esc(d.title)}</div>
+          ${d.description ? `<div class="ac-note">${esc(d.description)}</div>` : ''}
+          <div class="ac-credit">${acMoney(d.price)} <span>per code</span></div>
+          <div class="ac-row">
+            ${Number(d.creditAmount) > 0 ? `<div><div class="ac-lbl">Value</div><div class="ac-val">${Number(d.creditAmount)}</div></div>` : ''}
+            <div><div class="ac-lbl">Left</div><div class="ac-val">${d.remaining}</div></div>
+            <div><div class="ac-lbl">Sold</div><div class="ac-val">${d.sold}</div></div>
+          </div>
+          ${btn}
+        </div>`;
+      }).join('');
+      const mine = acListData.mine || [];
+      const el = document.getElementById('acMineWrap');
+      el.innerHTML = (acLoggedIn && mine.length) ? `<div class="ac-mine"><div class="ac-mine-title">Your codes</div>` + mine.map(c => `
+        <div class="ac-mine-row">
+          <div>
+            <div class="ac-code">${esc(c.code)}</div>
+            <div class="ac-lbl">${esc(c.title)} · bought ${new Date(c.soldAt).toLocaleDateString('en-NG')}</div>
+          </div>
+          <button class="ac-redeem" onclick="copyMyCode('${esc(c.code)}')">Copy code</button>
+        </div>`).join('') + `</div>` : '';
+    } catch (e) {
+      wrap.innerHTML = `<div class="ac-empty">${esc(e.message)}</div>`;
+    }
+  }
+  // After logging in, send the buyer straight back to this page
+  function acGoLogin() {
+    try { sessionStorage.setItem('ksl_return', '/activation'); } catch (e) {}
+    location.href = '/login';
+  }
+
+  async function loadActivationPage() {
+    if (acListMode) return loadActivationList();
+    const wrap = document.getElementById('acWrap');
     try {
       acData = await req(`/api/activation/${encodeURIComponent(acSlug)}`, 'GET', null, acLoggedIn);
       renderActivationPage();
@@ -236,7 +303,7 @@
     const d = acData;
     document.title = `${d.title} — King Social Hub`;
     document.getElementById('acHeroTitle').textContent = d.title;
-    document.getElementById('acHeroDesc').textContent = d.description || 'Buy your code and add its credit to your wallet.';
+    document.getElementById('acHeroDesc').textContent = d.description || 'Buy your activation code.';
 
     const soldOut = d.remaining <= 0;
     let btn;
@@ -253,10 +320,11 @@
     document.getElementById('acWrap').innerHTML = `
       <div class="ac-card">
         <div class="ac-chip"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Activation code</div>
-        <div class="ac-credit">${acMoney(d.creditAmount)} <span>code value</span></div>
+        <div class="ac-credit">${acMoney(d.price)} <span>per code</span></div>
         <div class="ac-row">
-          <div><div class="ac-lbl">Price</div><div class="ac-val">${acMoney(d.price)}</div></div>
-          <div><div class="ac-lbl">Codes left</div><div class="ac-val">${d.remaining}</div></div>
+          ${Number(d.creditAmount) > 0 ? `<div><div class="ac-lbl">Value</div><div class="ac-val">${Number(d.creditAmount)}</div></div>` : ''}
+          <div><div class="ac-lbl">Left</div><div class="ac-val">${d.remaining}</div></div>
+          <div><div class="ac-lbl">Sold</div><div class="ac-val">${d.sold || 0}</div></div>
         </div>
         ${btn}
         <div class="ac-note">Each code can only be bought once. After you buy, your code appears here. Copy it and use it where it is meant to be used.</div>
@@ -278,14 +346,15 @@
       </div>`).join('') + `</div>`;
   }
 
-  async function buyActivation() {
-    const b = document.getElementById('acBuyBtn');
+  async function buyActivation(slugArg, btnArg) {
+    const slug = slugArg || acSlug;
+    const b = btnArg || document.getElementById('acBuyBtn');
     if (b) b.disabled = true;
     try {
-      const r = await req(`/api/activation/${encodeURIComponent(acSlug)}/buy`, 'POST', {}, true);
+      const r = await req(`/api/activation/${encodeURIComponent(slug)}/buy`, 'POST', {}, true);
       acRevealCodeText = r.code;
       document.getElementById('acRevealCode').textContent = r.code;
-      document.getElementById('acRevealSub').textContent = `Keep this code safe. Copy it and use it where it is meant to be used (code value ${acMoney(r.creditAmount)}).`;
+      document.getElementById('acRevealSub').textContent = (Number(r.creditAmount) > 0 ? `Value: ${Number(r.creditAmount)}. ` : '') + 'Keep this code safe. Copy it and use it where it is meant to be used. It will not be given to anyone else.';
       document.getElementById('acRevealOv').classList.add('open');
       loadActivationPage();
     } catch (e) {
