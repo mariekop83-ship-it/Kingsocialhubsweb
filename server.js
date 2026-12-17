@@ -664,19 +664,20 @@ const PaymentMethodSetting = mongoose.model('PaymentMethodSetting', paymentMetho
 // One row per gateway. No row yet = the built-in default: Flutterwave ON (so existing sites keep
 // working exactly as before) and Paystack OFF until an admin turns it on.
 const gatewaySettingSchema = new mongoose.Schema({
- gateway: { type: String, enum: ['flutterwave', 'paystack', 'korapay'], required: true, unique: true },
+ gateway: { type: String, enum: ['flutterwave', 'paystack', 'korapay', 'bachs'], required: true, unique: true },
  enabled: { type: Boolean, default: true },
  disabledMessage: { type: String, default: '' },
  updatedAt: { type: Date, default: Date.now }
 });
 const GatewaySetting = mongoose.model('GatewaySetting', gatewaySettingSchema);
-const GATEWAY_LIST = ['flutterwave', 'paystack', 'korapay'];
-const GATEWAY_LABELS = { flutterwave: 'Flutterwave', paystack: 'Paystack', korapay: 'Korapay' };
-const GATEWAY_DEFAULT_ENABLED = { flutterwave: true, paystack: false, korapay: false };
+const GATEWAY_LIST = ['flutterwave', 'paystack', 'korapay', 'bachs'];
+const GATEWAY_LABELS = { flutterwave: 'Flutterwave', paystack: 'Paystack', korapay: 'Korapay', bachs: 'Bachs' };
+const GATEWAY_DEFAULT_ENABLED = { flutterwave: true, paystack: false, korapay: false, bachs: false };
 function gatewayConfigured(g) {
  if (g === 'flutterwave') return !!process.env.FLW_V3_SECRET_KEY;
  if (g === 'paystack') return !!process.env.PAYSTACK_SECRET_KEY;
  if (g === 'korapay') return !!process.env.KORAPAY_SECRET_KEY;
+ if (g === 'bachs') return !!process.env.BACHS_SECRET_KEY;
  return false;
 }
 // { flutterwave: { enabled, configured, available, disabledMessage }, paystack: {...} }
@@ -4082,7 +4083,7 @@ const paymentLinkDepositSchema = new mongoose.Schema({
  fee: { type: Number, default: 0 },
  status: { type: String, enum: ['pending', 'success', 'failed'], default: 'pending' },
  flwTransactionId: { type: String, default: '' },
- gateway: { type: String, enum: ['flutterwave', 'paystack', 'korapay'], default: 'flutterwave' }, // which provider took this payment (old rows = flutterwave)
+ gateway: { type: String, enum: ['flutterwave', 'paystack', 'korapay', 'bachs'], default: 'flutterwave' }, // which provider took this payment (old rows = flutterwave)
  gatewayTxId: { type: String, default: '' }, // Paystack's own transaction id
  rawPayload: { type: mongoose.Schema.Types.Mixed },
  creditedAt: { type: Date },
@@ -4165,15 +4166,88 @@ function korapayTxOk(tx, deposit) {
   && Number(tx.amount) >= Number(deposit.amount) - 0.005
   && String(tx.reference || '') === String(deposit.txRef);
 }
+// ═══ BACHS HELPERS (Bachs.io hosted checkout) ══════════════════════════════
+// Env: BACHS_SECRET_KEY (sk_sandbox_... or sk_live_...), BACHS_WEBHOOK_SECRET (signing secret from the
+// Bachs dashboard → Developer Portal → Webhooks). Optional: BACHS_BASE_URL, BACHS_PAYMENT_METHODS.
+function bachsBaseUrl() {
+ const custom = String(process.env.BACHS_BASE_URL || '').trim().replace(/\/+$/, '').replace(/\/v1$/, '');
+ if (custom) return custom;
+ return String(process.env.BACHS_SECRET_KEY || '').startsWith('sk_sandbox_') ? 'https://sandbox-api.bachs.io' : 'https://api.bachs.io';
+}
+const bachsAxios = axios.create({ timeout: 15000 });
+bachsAxios.interceptors.request.use(config => {
+ config.baseURL = bachsBaseUrl() + '/v1';
+ config.headers = { ...config.headers, Authorization: `Bearer ${process.env.BACHS_SECRET_KEY}` };
+ return config;
+});
+// Bachs checkouts here are priced in NGN (Nigeria) or USD (everyone else) — same as the other gateways.
+function bachsSupportsCurrency(cur) {
+ const c = String(cur || '').toUpperCase();
+ return c === 'NGN' || c === 'USD';
+}
+// Returns the checkout session (normalised), or null when it does not exist.
+async function bachsVerify(checkoutId) {
+ if (!checkoutId) return null;
+ try {
+  const r = await bachsAxios.get(`/checkout-sessions/${encodeURIComponent(checkoutId)}`, { timeout: 15000 });
+  const d = (r.data && r.data.data && !r.data.checkout_id) ? r.data.data : (r.data || {});
+  return { ...d, id: String(d.checkout_id || d.id || checkoutId) };
+ } catch (e) {
+  if (e.response?.status === 404) return null;
+  throw e;
+ }
+}
+const BACHS_PAID_STATUSES = ['completed', 'complete', 'paid', 'succeeded', 'success', 'successful'];
+// Bachs amounts are decimal strings in major units. Never credit less than was asked for.
+function bachsTxOk(tx, deposit) {
+ if (!tx) return false;
+ return BACHS_PAID_STATUSES.includes(String(tx.status || '').toLowerCase())
+  && String(tx.currency || '').toUpperCase() === String(deposit.currency || 'NGN').toUpperCase()
+  && Number(tx.amount) >= Number(deposit.amount) - 0.005
+  && (!deposit.gatewayTxId || String(tx.id || '') === String(deposit.gatewayTxId));
+}
+// Bachs signs "<timestamp>.<raw body>" with HMAC-SHA256 (hex). Accepts X-Bachs-Signature (+ X-Bachs-Timestamp)
+// and the newer X-Bachs-Signature-V2 ("t=<timestamp>,v1=<sig>", possibly several v1 values while a secret rotates).
+function bachsVerifySignature(req, secret) {
+ const raw = req.rawBody;
+ if (!secret || !raw) return false;
+ let ts = String(req.headers['x-bachs-timestamp'] || '');
+ const candidates = [];
+ const v2 = String(req.headers['x-bachs-signature-v2'] || '');
+ if (v2) {
+  v2.split(',').forEach(part => {
+   const i = part.indexOf('=');
+   if (i < 0) return;
+   const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+   if (k === 't' && !ts) ts = v;
+   if (k === 'v1') candidates.push(v);
+  });
+ }
+ const v1 = String(req.headers['x-bachs-signature'] || '').trim();
+ if (v1) candidates.push(v1.replace(/^(sha256|v1)=/i, ''));
+ if (!ts || !candidates.length) return false;
+ // Reject stale deliveries (older than 5 minutes). Unix seconds, unix ms or ISO — whichever Bachs sends.
+ let tsMs = NaN;
+ if (/^\d+$/.test(ts)) tsMs = Number(ts) < 1e12 ? Number(ts) * 1000 : Number(ts);
+ else tsMs = Date.parse(ts);
+ if (!Number.isNaN(tsMs) && Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) return false;
+ const expected = crypto.createHmac('sha256', secret).update(Buffer.concat([Buffer.from(ts + '.', 'utf8'), Buffer.isBuffer(raw) ? raw : Buffer.from(raw)])).digest('hex');
+ return candidates.some(c => {
+  try {
+   const a = Buffer.from(expected, 'utf8'), b = Buffer.from(String(c), 'utf8');
+   return a.length === b.length && crypto.timingSafeEqual(a, b);
+  } catch { return false; }
+ });
+}
 app.post('/api/deposit/paymentlink/create', auth, async (req, res) => {
  let gateway = '';
  try {
  const gwStates = await getGatewayStates();
- if (!gwStates.flutterwave.configured && !gwStates.paystack.configured && !gwStates.korapay.configured) {
+ if (!GATEWAY_LIST.some(g => gwStates[g].configured)) {
   return res.status(503).json({ error: 'Payments are not configured yet — contact support.' });
  }
- if (!gwStates.flutterwave.available && !gwStates.paystack.available && !gwStates.korapay.available) {
-  return res.status(503).json({ error: gwStates.flutterwave.disabledMessage || gwStates.paystack.disabledMessage || gwStates.korapay.disabledMessage || 'Deposits are temporarily unavailable — please try again later.' });
+ if (!GATEWAY_LIST.some(g => gwStates[g].available)) {
+  return res.status(503).json({ error: GATEWAY_LIST.map(g => gwStates[g].disabledMessage).find(Boolean) || 'Deposits are temporarily unavailable — please try again later.' });
  }
  const methodSetting = await PaymentMethodSetting.findOne({ method: 'paymentlink' });
  if (methodSetting && methodSetting.enabled === false) {
@@ -4221,16 +4295,17 @@ app.post('/api/deposit/paymentlink/create', auth, async (req, res) => {
  const gwOk = {
   flutterwave: gwStates.flutterwave.available,
   paystack: gwStates.paystack.available && paystackSupportsCurrency(chargeCurrency),
-  korapay: gwStates.korapay.available && korapaySupportsCurrency(chargeCurrency)
+  korapay: gwStates.korapay.available && korapaySupportsCurrency(chargeCurrency),
+  bachs: gwStates.bachs.available && bachsSupportsCurrency(chargeCurrency)
  };
- gateway = requested || (gwOk.flutterwave ? 'flutterwave' : (gwOk.paystack ? 'paystack' : (gwOk.korapay ? 'korapay' : '')));
+ gateway = requested || (gwOk.flutterwave ? 'flutterwave' : (gwOk.paystack ? 'paystack' : (gwOk.korapay ? 'korapay' : (gwOk.bachs ? 'bachs' : ''))));
  if (!gateway || !gwOk[gateway]) {
   const which = gateway || 'flutterwave';
   return res.status(503).json({ error: gwStates[which].disabledMessage || `${GATEWAY_LABELS[which]} is currently unavailable for your country or currency — please choose another payment option.` });
  }
  let txRef = `${BRAND.txPrefix}-PL-${user._id}-${Date.now()}`;
  const siteUrl = process.env.SITE_URL || '';
- let link, paymentOptions = null;
+ let link, paymentOptions = null, bachsCheckoutId = '';
  if (gateway === 'paystack') {
   // Paystack references may only contain letters, numbers and - . =
   txRef = txRef.replace(/[^A-Za-z0-9.=-]/g, '-');
@@ -4262,6 +4337,26 @@ app.post('/api/deposit/paymentlink/create', auth, async (req, res) => {
   }, { headers: { 'Content-Type': 'application/json' }, timeout: 15000 });
   link = krRes.data?.data?.checkout_url;
   if (!krRes.data?.status || !link) throw new Error(krRes.data?.message || 'Korapay did not return a payment link');
+ } else if (gateway === 'bachs') {
+  // Bachs references: unique per account, max 128 chars
+  txRef = txRef.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 120);
+  const bachsBody = {
+   // NGN customers pay in naira only; everyone else is priced in USD (Bachs converts to their local currency).
+   pricing: { currency: chargeCurrency, amount: Number(chargeAmount).toFixed(2) },
+   customer: { email: user.email, name: user.name || 'Customer' },
+   reference: txRef,
+   success_url: `${siteUrl}/api/deposit/bachs/callback`,
+   cancel_url: `${siteUrl}/deposit?deposit=cancelled`,
+   expires_in_minutes: 120,
+   metadata: { userId: String(user._id), purpose: 'wallet_deposit', txRef }
+  };
+  // Optional: restrict checkout to specific corridors, e.g. BACHS_PAYMENT_METHODS=NGN_CARD,NGN_BANK_TRANSFER,USD_CARD
+  const bachsTypes = String(process.env.BACHS_PAYMENT_METHODS || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+  if (bachsTypes.length) bachsBody.payment_method_types = bachsTypes;
+  const bRes = await bachsAxios.post('/checkout-sessions', bachsBody, { headers: { 'Content-Type': 'application/json' }, timeout: 15000 });
+  link = bRes.data?.checkout_url;
+  bachsCheckoutId = String(bRes.data?.checkout_id || '');
+  if (!link || !bachsCheckoutId) throw new Error(bRes.data?.message || 'Bachs did not return a payment link');
  } else {
   // Only the rails Flutterwave has actually approved for this market are
   // offered — a customer never sees a method that will fail at checkout.
@@ -4285,7 +4380,7 @@ app.post('/api/deposit/paymentlink/create', auth, async (req, res) => {
   link = flwRes.data?.data?.link;
   if (!link) throw new Error('Flutterwave did not return a payment link');
  }
- await PaymentLinkDeposit.create({ userId: user._id, txRef, amount: chargeAmount, currency: chargeCurrency, creditAmount: creditNgn, fee, status: 'pending', gateway });
+ await PaymentLinkDeposit.create({ userId: user._id, txRef, amount: chargeAmount, currency: chargeCurrency, creditAmount: creditNgn, fee, status: 'pending', gateway, ...(bachsCheckoutId ? { gatewayTxId: bachsCheckoutId } : {}) });
  res.json({ link, txRef, gateway, currency: chargeCurrency, charged: chargeAmount, creditNgn, country: plGeo.code, paymentOptions });
  } catch (e) {
  console.error('Payment link create error:', JSON.stringify(e.response?.data || e.message, null, 2));
@@ -4525,10 +4620,82 @@ app.post('/api/webhooks/korapay', async (req, res) => {
   return res.status(500).json({ error: 'Processing error' }); // non-2xx → Korapay retries
  }
 });
+// ── Bachs: browser comes back here after paying (success_url; Bachs appends ?checkout_id=...) ──
+app.get('/api/deposit/bachs/callback', async (req, res) => {
+ const siteUrl = process.env.SITE_URL || '';
+ const failRedirect = `${siteUrl}/deposit?deposit=failed`;
+ const pendingRedirect = (ref) => `${siteUrl}/deposit?deposit=pending&txRef=${encodeURIComponent(ref)}`;
+ try {
+  const checkoutId = String(req.query.checkout_id || '');
+  if (!checkoutId) return res.redirect(failRedirect);
+  const deposit = await PaymentLinkDeposit.findOne({ gatewayTxId: checkoutId, gateway: 'bachs' });
+  if (!deposit) return res.redirect(failRedirect);
+  if (deposit.status === 'success') return res.redirect(`${siteUrl}/deposit?deposit=success`);
+  if (!process.env.BACHS_SECRET_KEY) return res.redirect(failRedirect);
+  try {
+   const tx = await bachsVerify(checkoutId);
+   if (bachsTxOk(tx, deposit)) {
+    await creditPaymentLinkDeposit(deposit, tx);
+    return res.redirect(`${siteUrl}/deposit?deposit=success`);
+   }
+   // A redirect proves nothing — the signed webhook (or the auto-check) will credit it once Bachs confirms.
+   return res.redirect(pendingRedirect(deposit.txRef));
+  } catch (e) {
+   console.error('Bachs callback verify error:', e.response?.data || e.message);
+   return res.redirect(pendingRedirect(deposit.txRef));
+  }
+ } catch (e) {
+  console.error('Bachs callback error:', e.message);
+  res.redirect(failRedirect);
+ }
+});
+// ── Bachs webhook (set https://YOUR-SITE/api/webhooks/bachs in Bachs → Developer Portal → Webhooks) ──
+// Always processed — even when the Bachs switch is OFF — because the customer has already paid.
+app.post('/api/webhooks/bachs', async (req, res) => {
+ const secret = process.env.BACHS_WEBHOOK_SECRET || '';
+ if (!secret) return res.status(401).json({ error: 'Webhook not configured' });
+ if (!bachsVerifySignature(req, secret)) {
+  console.error('Bachs webhook REJECTED: bad or stale signature');
+  return res.status(401).json({ error: 'Invalid webhook signature' });
+ }
+ try {
+  const event = req.body || {};
+  const type = String(event.type || '');
+  if (type !== 'collection.succeeded' && type !== 'checkout.completed') return res.json({ received: true });
+  const data = event.data || {};
+  const checkoutId = String(data.checkout_id || data.id || '');
+  const refGuess = String(data.reference || data.metadata?.txRef || '');
+  let deposit = checkoutId ? await PaymentLinkDeposit.findOne({ gatewayTxId: checkoutId, gateway: 'bachs' }) : null;
+  if (!deposit && refGuess) deposit = await PaymentLinkDeposit.findOne({ txRef: refGuess, gateway: 'bachs' });
+  if (!deposit || deposit.status === 'success') return res.json({ received: true }); // not ours, or already credited
+  // 1) Signed event already carries amount + currency → check them directly.
+  let tx = null;
+  const evStatus = String(data.status || '').toLowerCase();
+  if (data.amount && data.currency && (!evStatus || BACHS_PAID_STATUSES.includes(evStatus))) {
+   const direct = { id: deposit.gatewayTxId || checkoutId, status: 'completed', amount: data.amount, currency: data.currency, payment_method: data.payment_method || data.channel || '', charge_id: data.charge_id || '' };
+   if (bachsTxOk(direct, deposit)) tx = direct;
+  }
+  // 2) Otherwise (e.g. no amount, or paid in a converted currency) → confirm with Bachs' API before crediting.
+  if (!tx) {
+   const verified = await bachsVerify(deposit.gatewayTxId || checkoutId);
+   if (bachsTxOk(verified, deposit)) tx = verified;
+   else {
+    console.warn(`Bachs webhook: ${deposit.txRef} not credited — API says status=${verified?.status || 'not found'} amount=${verified?.amount} ${verified?.currency}`);
+    try { await SystemError.create({ source: 'bachs', message: 'Bachs webhook received but payment could not be matched', detail: JSON.stringify({ type, data }), context: { txRef: deposit.txRef, expected: `${deposit.currency} ${deposit.amount}` } }); } catch {}
+    return res.json({ received: true });
+   }
+  }
+  await creditPaymentLinkDeposit(deposit, tx);
+  return res.json({ received: true });
+ } catch (e) {
+  console.error('Bachs webhook error:', e.response?.data || e.message);
+  return res.status(500).json({ error: 'Processing error' }); // non-2xx → Bachs retries
+ }
+});
 async function creditPaymentLinkDeposit(deposit, tx) {
   const fresh = await PaymentLinkDeposit.findOneAndUpdate(
     { _id: deposit._id, status: 'pending' },
-    { status: 'success', ...((deposit.gateway === 'paystack' || deposit.gateway === 'korapay') ? { gatewayTxId: String(tx.id || tx.reference || '') } : { flwTransactionId: String(tx.id || '') }), creditedAt: new Date(), rawPayload: tx },
+    { status: 'success', ...((deposit.gateway === 'paystack' || deposit.gateway === 'korapay' || deposit.gateway === 'bachs') ? { gatewayTxId: String(tx.id || tx.reference || '') } : { flwTransactionId: String(tx.id || '') }), creditedAt: new Date(), rawPayload: tx },
     { new: true }
   );
   if (!fresh) return; // Already credited or failed — never double-credit
@@ -4543,7 +4710,7 @@ async function creditPaymentLinkDeposit(deposit, tx) {
   await Transaction.create({
     userId: updated._id, type: 'deposit', amount: creditAmount,
     txRef: deposit.txRef,
-    description: deposit.gateway === 'korapay' ? `Deposit via Korapay (${tx.payment_method || tx.channel || 'unknown method'})` : deposit.gateway === 'paystack' ? `Deposit via Paystack (${tx.channel || 'unknown method'})` : `Deposit via Flutterwave payment link (${tx.payment_type || 'unknown method'})`,
+    description: deposit.gateway === 'bachs' ? `Deposit via Bachs (${tx.payment_method || tx.channel || 'checkout'})` : deposit.gateway === 'korapay' ? `Deposit via Korapay (${tx.payment_method || tx.channel || 'unknown method'})` : deposit.gateway === 'paystack' ? `Deposit via Paystack (${tx.channel || 'unknown method'})` : `Deposit via Flutterwave payment link (${tx.payment_type || 'unknown method'})`,
     status: 'success'
   });
   pushBalanceToUser(updated._id, updated.balance, creditAmount);
@@ -4644,6 +4811,20 @@ app.get('/api/deposit/paymentlink/status/:txRef', auth, async (req, res) => {
  }
  } catch (pollErr) {
  console.error('Korapay status poll error:', pollErr.response?.data || pollErr.message);
+ }
+ }
+ return res.json({ status: 'pending' });
+ }
+ if (deposit.gateway === 'bachs') {
+ if (process.env.BACHS_SECRET_KEY && deposit.gatewayTxId) {
+ try {
+ const tx = await bachsVerify(deposit.gatewayTxId);
+ if (bachsTxOk(tx, deposit)) {
+ await creditPaymentLinkDeposit(deposit, tx);
+ return res.json({ status: 'success', creditAmount: deposit.creditAmount });
+ }
+ } catch (pollErr) {
+ console.error('Bachs status poll error:', pollErr.response?.data || pollErr.message);
  }
  }
  return res.json({ status: 'pending' });
@@ -8567,9 +8748,10 @@ app.get('/api/deposit/payment-methods', optionalAuth, async (req, res) => {
  byMethod.gateways = {
   flutterwave: { enabled: gw.flutterwave.enabled, available: gw.flutterwave.available, disabledMessage: gw.flutterwave.disabledMessage },
   paystack: { enabled: gw.paystack.enabled, available: gw.paystack.available && paystackSupportsCurrency(payCur), disabledMessage: gw.paystack.disabledMessage },
-  korapay: { enabled: gw.korapay.enabled, available: gw.korapay.available && korapaySupportsCurrency(payCur), disabledMessage: gw.korapay.disabledMessage }
+  korapay: { enabled: gw.korapay.enabled, available: gw.korapay.available && korapaySupportsCurrency(payCur), disabledMessage: gw.korapay.disabledMessage },
+  bachs: { enabled: gw.bachs.enabled, available: gw.bachs.available && bachsSupportsCurrency(payCur), disabledMessage: gw.bachs.disabledMessage }
  };
- byMethod.defaultGateway = byMethod.gateways.flutterwave.available ? 'flutterwave' : (byMethod.gateways.paystack.available ? 'paystack' : (byMethod.gateways.korapay.available ? 'korapay' : ''));
+ byMethod.defaultGateway = byMethod.gateways.flutterwave.available ? 'flutterwave' : (byMethod.gateways.paystack.available ? 'paystack' : (byMethod.gateways.korapay.available ? 'korapay' : (byMethod.gateways.bachs.available ? 'bachs' : '')));
  // Virtual accounts can be issued by Flutterwave or Paystack — a gateway that is switched off stops issuing them.
  byMethod.vaGateways = { flutterwave: gw.flutterwave.enabled, paystack: gw.paystack.available };
  if (!byMethod.vaGateways.flutterwave && !byMethod.vaGateways.paystack) {
@@ -8734,7 +8916,9 @@ app.get('/api/admin/payment-gateways', anyAdminAuth, async (req, res) => {
    ...states,
    paystackUsdEnabled: String(process.env.PAYSTACK_ALLOW_USD || '').toLowerCase() === 'true',
    korapayUsdEnabled: String(process.env.KORAPAY_ALLOW_USD || '').toLowerCase() === 'true',
-   webhookUrls: { flutterwave: `${site}/api/webhooks/flutterwave`, paystack: `${site}/api/webhooks/paystack`, korapay: `${site}/api/webhooks/korapay` }
+   bachsWebhookSecretSet: !!process.env.BACHS_WEBHOOK_SECRET,
+   bachsMode: String(process.env.BACHS_SECRET_KEY || '').startsWith('sk_sandbox_') ? 'sandbox' : 'live',
+   webhookUrls: { flutterwave: `${site}/api/webhooks/flutterwave`, paystack: `${site}/api/webhooks/paystack`, korapay: `${site}/api/webhooks/korapay`, bachs: `${site}/api/webhooks/bachs` }
   });
  } catch (e) { res.status(500).json({ error: 'Failed to load payment gateways' }); }
 });
@@ -8746,7 +8930,7 @@ app.post('/api/admin/payment-gateways/:gateway', adminAuth, async (req, res) => 
   const update = { gateway, updatedAt: new Date() };
   if (enabled !== undefined) {
    if (enabled && !gatewayConfigured(gateway)) {
-    const keyName = gateway === 'paystack' ? 'PAYSTACK_SECRET_KEY' : (gateway === 'korapay' ? 'KORAPAY_SECRET_KEY' : 'FLW_V3_SECRET_KEY');
+    const keyName = gateway === 'paystack' ? 'PAYSTACK_SECRET_KEY' : (gateway === 'korapay' ? 'KORAPAY_SECRET_KEY' : (gateway === 'bachs' ? 'BACHS_SECRET_KEY' : 'FLW_V3_SECRET_KEY'));
     return res.status(400).json({ error: `${GATEWAY_LABELS[gateway]} cannot be switched on yet — ${keyName} is not set on the server.` });
    }
    update.enabled = !!enabled;
@@ -9432,6 +9616,32 @@ async function checkPendingKorapayDeposits() {
     _pendingKrCheckRunning = false;
   }
 }
+let _pendingBachsCheckRunning = false;
+async function checkPendingBachsDeposits() {
+  if (_pendingBachsCheckRunning || !process.env.BACHS_SECRET_KEY) return;
+  _pendingBachsCheckRunning = true;
+  try {
+    const since48h = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const pending = await PaymentLinkDeposit.find({ status: 'pending', gateway: 'bachs', createdAt: { $gte: since48h } }).limit(60);
+    for (const dep of pending) {
+      try {
+        if (!dep.gatewayTxId) continue;
+        const tx = await bachsVerify(dep.gatewayTxId);
+        if (bachsTxOk(tx, dep)) {
+          console.log(`[Auto-Reconcile] Pending Bachs deposit ${dep.txRef} succeeded! Crediting user...`);
+          await creditPaymentLinkDeposit(dep, tx);
+        }
+        // Bachs: a payment can still complete a checkout after it expired, so we never mark a Bachs deposit failed from its status.
+      } catch (err) {
+        console.warn(`[Auto-Reconcile] Bachs check failed for ${dep.txRef}:`, err.response?.data?.message || err.message);
+      }
+    }
+  } catch (e) {
+    console.error('[Auto-Reconcile] checkPendingBachsDeposits error:', e.message);
+  } finally {
+    _pendingBachsCheckRunning = false;
+  }
+}
 let _pendingPsCheckRunning = false;
 async function checkPendingPaystackDeposits() {
   if (_pendingPsCheckRunning || !process.env.PAYSTACK_SECRET_KEY) return;
@@ -9464,6 +9674,7 @@ async function checkAllPendingDeposits() {
   await checkAllPendingFlutterwaveDeposits();
   await checkPendingPaystackDeposits();
   await checkPendingKorapayDeposits();
+  await checkPendingBachsDeposits();
 }
 setTimeout(() => {
   reconcileVADeposits();
@@ -9559,6 +9770,13 @@ async function retryDepositConfirmation(source, id) {
       await creditPaymentLinkDeposit(dep, krTx);
       const freshKr = await PaymentLinkDeposit.findById(id).lean();
       return { ok: true, credited: freshKr.status === 'success', creditNgn: dep.creditAmount, reference: dep.txRef, message: 'Confirmation re-run against Korapay' };
+    }
+    if (dep.gateway === 'bachs') {
+      const bTx = await bachsVerify(dep.gatewayTxId);
+      if (!bachsTxOk(bTx, dep)) return { ok: true, credited: false, reference: dep.txRef, message: `Bachs reports status: ${bTx?.status || 'not found'}` };
+      await creditPaymentLinkDeposit(dep, bTx);
+      const freshB = await PaymentLinkDeposit.findById(id).lean();
+      return { ok: true, credited: freshB.status === 'success', creditNgn: dep.creditAmount, reference: dep.txRef, message: 'Confirmation re-run against Bachs' };
     }
     const verify = await flwAxios.get('/transactions/verify_by_reference', { params: { tx_ref: dep.txRef }, timeout: 15000 });
     const tx = verify.data?.data;
