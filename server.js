@@ -8801,14 +8801,14 @@ app.post('/api/giveaways/:id/claim', auth, async (req, res) => {
  } catch (e) { res.status(500).json({ error: 'Failed to claim giveaway: ' + e.message }); }
 });
 // ── ACTIVATION CODES ─────────────────────────────────────────────────────────
-// Admin makes a batch of codes for one link (code value + price). Each code is sold to ONE
+// Admin pastes a batch of his own codes for one link (plus a price). Each code is sold to ONE
 // buyer, once. Buying takes the price from the wallet, then atomically claims one unsold code,
 // which the buyer copies and uses on another site. Public page: /activate/:slug
 const activationProductSchema = new mongoose.Schema({
  title: { type: String, required: true, trim: true },
  description: { type: String, default: '' },
  slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
- creditAmount: { type: Number, required: true, min: 0 },
+ creditAmount: { type: Number, default: 0, min: 0 }, // optional now: admin sells his own pasted codes
  price: { type: Number, required: true, min: 0 },
  active: { type: Boolean, default: true },
  createdAt: { type: Date, default: Date.now }
@@ -8816,8 +8816,8 @@ const activationProductSchema = new mongoose.Schema({
 const ActivationProduct = mongoose.models.ActivationProduct || mongoose.model('ActivationProduct', activationProductSchema);
 const activationCodeSchema = new mongoose.Schema({
  product: { type: mongoose.Schema.Types.ObjectId, ref: 'ActivationProduct', required: true, index: true },
- code: { type: String, required: true, unique: true, uppercase: true, trim: true },
- creditAmount: { type: Number, required: true }, // snapshot: the value of this code, fixed when it was made
+ code: { type: String, required: true, unique: true, trim: true }, // exactly as the admin pasted it (case kept)
+ creditAmount: { type: Number, default: 0 },
  status: { type: String, enum: ['available', 'sold'], default: 'available' },
  buyerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
  buyerName: { type: String, default: '' },
@@ -8843,6 +8843,32 @@ async function createActivationCodes(product, quantity) {
   docs.push({ product: product._id, code, creditAmount: product.creditAmount });
  }
  await ActivationCode.insertMany(docs);
+}
+// Admin pastes his own codes (one per line, or separated by commas / spaces). Blank lines and
+// repeats inside the paste are dropped. Codes that already exist anywhere on the site are skipped
+// so the same code can never be sold twice. Returns { added, duplicates }.
+function parsePastedCodes(text) {
+ const seen = new Set();
+ const out = [];
+ String(text || '').split(/[\s,;]+/).forEach(raw => {
+  const c = raw.trim();
+  if (!c || seen.has(c)) return;
+  seen.add(c);
+  out.push(c);
+ });
+ return out;
+}
+async function addPastedCodes(product, text) {
+ const codes = parsePastedCodes(text);
+ if (!codes.length) return { added: 0, duplicates: 0, error: 'Paste at least one code' };
+ if (codes.length > 5000) return { added: 0, duplicates: 0, error: 'Paste 5000 codes or fewer at a time' };
+ const existing = await ActivationCode.find({ code: { $in: codes } }).select('code').lean();
+ const taken = new Set(existing.map(e => e.code));
+ const fresh = codes.filter(c => !taken.has(c));
+ if (fresh.length) {
+  await ActivationCode.insertMany(fresh.map(code => ({ product: product._id, code, creditAmount: product.creditAmount || 0 })), { ordered: false });
+ }
+ return { added: fresh.length, duplicates: codes.length - fresh.length };
 }
 // Per-product counts: total codes, sold, remaining, redeemed and money taken.
 async function activationStats(productIds) {
@@ -8879,13 +8905,13 @@ app.post('/api/admin/activation-products', adminAuth, async (req, res) => {
  try {
   const title = String(req.body.title || '').trim();
   const description = String(req.body.description || '').trim();
-  const credit = Number(req.body.creditAmount);
+  const credit = Number(req.body.creditAmount) > 0 ? Number(req.body.creditAmount) : 0;
   const price = Number(req.body.price);
+  const pasted = String(req.body.codes || '').trim();
   const quantity = Math.floor(Number(req.body.quantity));
   if (!title) return res.status(400).json({ error: 'Title is required' });
-  if (!(credit > 0)) return res.status(400).json({ error: 'Credit amount must be more than 0' });
   if (!(price >= 0)) return res.status(400).json({ error: 'Price must be 0 or more' });
-  if (!(quantity >= 1 && quantity <= 5000)) return res.status(400).json({ error: 'Quantity must be between 1 and 5000' });
+  if (!pasted && !(quantity >= 1 && quantity <= 5000)) return res.status(400).json({ error: 'Paste the codes you want to sell' });
   let slug = String(req.body.slug || '').trim().toLowerCase();
   if (!slug) {
    const base = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'code';
@@ -8894,8 +8920,15 @@ app.post('/api/admin/activation-products', adminAuth, async (req, res) => {
   if (!/^[a-z0-9-]{3,60}$/.test(slug)) return res.status(400).json({ error: 'Link name can only use letters, numbers and dashes (3 to 60 characters)' });
   if (await ActivationProduct.exists({ slug })) return res.status(409).json({ error: 'That link name is already used. Pick another.' });
   product = await ActivationProduct.create({ title, description, slug, creditAmount: credit, price, active: true });
-  await createActivationCodes(product, quantity);
-  res.json({ ...product.toObject(), total: quantity, sold: 0, remaining: quantity, revenue: 0, link: `/activate/${slug}` });
+  let total = quantity, duplicates = 0;
+  if (pasted) {
+   const r = await addPastedCodes(product, pasted);
+   if (r.error || !r.added) throw new Error(r.error || 'Every pasted code already exists on the site');
+   total = r.added; duplicates = r.duplicates;
+  } else {
+   await createActivationCodes(product, quantity);
+  }
+  res.json({ ...product.toObject(), total, sold: 0, remaining: total, revenue: 0, duplicates, link: `/activate/${slug}` });
  } catch (e) {
   if (product) await ActivationProduct.findByIdAndDelete(product._id).catch(() => {}); // no half-made links
   res.status(500).json({ error: 'Failed to create activation codes: ' + e.message });
@@ -8905,11 +8938,19 @@ app.post('/api/admin/activation-products/:id/add-codes', adminAuth, async (req, 
  try {
   const product = await ActivationProduct.findById(req.params.id);
   if (!product) return res.status(404).json({ error: 'Activation link not found' });
-  const quantity = Math.floor(Number(req.body.quantity));
-  if (!(quantity >= 1 && quantity <= 5000)) return res.status(400).json({ error: 'Quantity must be between 1 and 5000' });
-  await createActivationCodes(product, quantity);
+  let added, duplicates = 0;
+  if (String(req.body.codes || '').trim()) {
+   const r = await addPastedCodes(product, req.body.codes);
+   if (r.error) return res.status(400).json({ error: r.error });
+   added = r.added; duplicates = r.duplicates;
+  } else {
+   const quantity = Math.floor(Number(req.body.quantity));
+   if (!(quantity >= 1 && quantity <= 5000)) return res.status(400).json({ error: 'Paste the codes to add' });
+   await createActivationCodes(product, quantity);
+   added = quantity;
+  }
   const s = (await activationStats([product._id]))[String(product._id)] || emptyActivationStats;
-  res.json({ message: `Added ${quantity} code(s)`, ...s });
+  res.json({ message: `Added ${added} code(s)`, added, duplicates, ...s });
  } catch (e) { res.status(500).json({ error: 'Failed to add codes: ' + e.message }); }
 });
 app.put('/api/admin/activation-products/:id', adminAuth, async (req, res) => {
@@ -8921,6 +8962,11 @@ app.put('/api/admin/activation-products/:id', adminAuth, async (req, res) => {
    set.title = title;
   }
   if (req.body.description !== undefined) set.description = String(req.body.description).trim();
+  if (req.body.creditAmount !== undefined) {
+   const cv = req.body.creditAmount === '' ? 0 : Number(req.body.creditAmount);
+   if (!(cv >= 0)) return res.status(400).json({ error: 'Value must be 0 or more' });
+   set.creditAmount = cv;
+  }
   if (req.body.price !== undefined) {
    const price = Number(req.body.price);
    if (!(price >= 0)) return res.status(400).json({ error: 'Price must be 0 or more' });
@@ -8950,6 +8996,27 @@ app.delete('/api/admin/activation-products/:id', adminAuth, async (req, res) => 
 });
 
 // ── public / user ──
+// All active activation items for the public /activation page (what the Telegram bot links to).
+app.get('/api/activation', optionalAuth, async (req, res) => {
+ try {
+  const products = await ActivationProduct.find({ active: true }).sort({ createdAt: -1 }).lean();
+  const stats = await activationStats(products.map(p => p._id));
+  let mineBy = {};
+  if (req.user) {
+   const mine = await ActivationCode.find({ buyerId: req.user._id }).sort({ soldAt: -1 }).select('product code soldAt').lean();
+   mine.forEach(c => { (mineBy[String(c.product)] = mineBy[String(c.product)] || []).push({ code: c.code, soldAt: c.soldAt }); });
+  }
+  const allMine = req.user ? await ActivationProduct.find({ _id: { $in: Object.keys(mineBy) } }).select('title').lean() : [];
+  res.json({
+   items: products.map(p => {
+    const s = stats[String(p._id)] || emptyActivationStats;
+    return { title: p.title, description: p.description, slug: p.slug, price: p.price, creditAmount: p.creditAmount || 0, remaining: s.remaining, sold: s.sold, total: s.total };
+   }),
+   mine: allMine.flatMap(p => (mineBy[String(p._id)] || []).map(c => ({ title: p.title, code: c.code, soldAt: c.soldAt })))
+    .sort((a, b) => new Date(b.soldAt) - new Date(a.soldAt))
+  });
+ } catch (e) { res.status(500).json({ error: 'Could not load activation codes: ' + e.message }); }
+});
 app.get('/api/activation/:slug', optionalAuth, async (req, res) => {
  try {
   const p = await ActivationProduct.findOne({ slug: String(req.params.slug).toLowerCase() }).lean();
@@ -8960,8 +9027,8 @@ app.get('/api/activation/:slug', optionalAuth, async (req, res) => {
    mine = await ActivationCode.find({ product: p._id, buyerId: req.user._id }).sort({ soldAt: -1 })
     .select('code creditAmount soldAt').lean();
   }
-  res.json({ title: p.title, description: p.description, slug: p.slug, price: p.price, creditAmount: p.creditAmount,
-   active: p.active, remaining: s.remaining, mine });
+  res.json({ title: p.title, description: p.description, slug: p.slug, price: p.price, creditAmount: p.creditAmount || 0,
+   active: p.active, remaining: s.remaining, sold: s.sold, total: s.total, mine });
  } catch (e) { res.status(500).json({ error: 'Could not load this link: ' + e.message }); }
 });
 app.post('/api/activation/:slug/buy', auth, async (req, res) => {
@@ -8985,9 +9052,10 @@ app.post('/api/activation/:slug/buy', auth, async (req, res) => {
   }
   await Transaction.create({ userId: user._id, type: 'purchase', amount: price, description: `Activation code: ${p.title}`, status: 'success' });
   pushBalanceToUser(user._id, user.balance, null);
-  res.json({ message: 'Purchase successful', code: code.code, creditAmount: code.creditAmount, newBalance: user.balance, title: p.title });
+  res.json({ message: 'Purchase successful', code: code.code, creditAmount: p.creditAmount || 0, newBalance: user.balance, title: p.title });
  } catch (e) { res.status(500).json({ error: 'Purchase failed: ' + e.message }); }
 });
+app.get('/activation', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'activation.html'))));
 app.get('/activate/:slug', (req, res) => (res.set('Cache-Control', 'no-store, must-revalidate'), res.sendFile(path.join(__dirname, 'public', 'activation.html'))));
 
 app.get('/api/admin/visits', adminAuth, async (req, res) => {
