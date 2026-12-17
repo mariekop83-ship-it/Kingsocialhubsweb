@@ -45,7 +45,9 @@
     .ac-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.4px}
     .ac-credit{font-size:34px;font-weight:900;color:var(--t1);font-family:Sora,sans-serif;line-height:1.1}
     .ac-credit span{font-size:14px;color:var(--t2);font-weight:600}
-    .ac-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+    .ac-row{display:flex;gap:8px}
+    .ac-row>div{flex:1 1 0;min-width:0;padding:10px!important}
+    #page-activation{padding-bottom:110px}
     .ac-row>div{background:var(--bg4);border-radius:10px;padding:12px}
     .ac-lbl{font-size:11.5px;color:var(--t2);font-weight:600}
     .ac-val{font-size:17px;font-weight:800;color:var(--t1);margin-top:2px}
@@ -184,17 +186,74 @@
 </svg>
 
 
-<!-- SIMPLE TOP BAR — links back to the main King Social Hub site -->
 <nav class="navbar" id="navbar">
   <div class="nav-inner">
-    <a href="/dashboard" class="nav-brand" style="text-decoration:none">
+    <a class="nav-brand" href="/dashboard" style="text-decoration:none">
  <div class="brand-icon"><svg class="icon i-crown" aria-hidden="true"><use href="#i-crown"/></svg></div>
       <div class="brand-words">
         <span class="brand-ksl">King Social Hub</span>
-        <span class="brand-full">Activation code</span>
-      </div>
+</div>
     </a>
- <a href="/dashboard" class="btn-primary" style="padding:8px 16px;font-size:13.5px;text-decoration:none"><svg class="icon i-arrow-left" aria-hidden="true"><use href="#i-arrow-left"/></svg> Dashboard</a>
+    <div class="nav-center" id="navCenter">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="/marketplace">Marketplace</a>
+      <a class="nav-link" href="/tools">Tools & FMT</a>
+ <a class="nav-link" href="/games"><svg class="icon i-gamepad" aria-hidden="true"><use href="#i-gamepad"/></svg> Games</a>
+ <a class="nav-link" href="/buy-number"><svg class="icon i-smartphone" aria-hidden="true"><use href="#i-smartphone"/></svg> Numbers</a>
+ <a class="nav-link" href="/giveaways"><svg class="icon i-gift" aria-hidden="true"><use href="#i-gift"/></svg> Giveaways</a>
+ <a class="nav-link" href="/groups"><svg class="icon i-users" aria-hidden="true"><use href="#i-users"/></svg> Groups</a>
+ <a class="nav-link" href="/messages"><svg class="icon i-mail" aria-hidden="true"><use href="#i-mail"/></svg> DMs</a>
+      <a class="nav-link" href="/support">Support</a>
+    </div>
+    <div class="nav-right">
+      <div id="navGuest" class="nav-guest" style="display:none">
+        <a class="btn-nav-login" href="/login">Login</a>
+        <a class="btn-nav-reg" href="/register">Get Started</a>
+      </div>
+      <div id="navUser" class="nav-user-area" style="display:none">
+        <a class="nav-balance-btn" href="/deposit">
+ <span class="bal-icon"><svg class="icon i-credit-card" aria-hidden="true"><use href="#i-credit-card"/></svg></span>
+          <span><span id="navBalance">₦0.00</span></span>
+        </a>
+      </div>
+      <div class="theme-toggle-wrap">
+        <button class="theme-btn" id="themeBtn" onclick="toggleThemeSimple()" title="Toggle theme" aria-label="Toggle theme">
+          <svg id="themeBtnIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+      <a href="#" data-link="contact" target="_blank" class="nav-wa-btn" title="Chat with us on WhatsApp" aria-label="WhatsApp">
+        <svg class="wa-icon"><use href="#wa-logo"/></svg>
+      </a>
+      <div class="notif-wrap">
+        <a class="notif-btn" id="notifBtn" href="/notifications" title="Notifications" aria-label="Notifications">
+ <svg class="icon i-bell" aria-hidden="true"><use href="#i-bell"/></svg><span id="notifBadge" class="notif-badge" style="display:none">0</span>
+        </a>
+      </div>
+      <div class="nav-avatar-wrap" id="navAvatarWrap" style="display:none">
+        <button class="nav-avatar" id="navAvatarBtn" onclick="toggleUserMenu()">
+          <img id="navAvatarImg" src="" style="display:none" alt="Profile" onerror="this.style.display='none';document.getElementById('navInitial').style.display='block'"/>
+          <span id="navInitial">U</span>
+        </button>
+        <div class="nav-dropdown" id="navDropdown">
+          <div class="dropdown-header">
+            <img id="dropAvatarImg" src="" style="display:none" class="dropdown-avatar" alt="Profile" onerror="this.style.display='none'"/>
+            <div class="dh-name" id="dropName">User</div>
+            <div class="dh-email" id="dropEmail">email</div>
+          </div>
+          <div class="dropdown-divider"></div>
+ <a class="dd-item" href="/deposit"><span><svg class="icon i-credit-card" aria-hidden="true"><use href="#i-credit-card"/></svg></span> Deposit Funds</a>
+ <a class="dd-item" href="/vtu"><span><svg class="icon i-link" aria-hidden="true"><use href="#i-link"/></svg></span> Airtime &amp; Data</a>
+ <a class="dd-item" href="/purchases"><span><svg class="icon i-package" aria-hidden="true"><use href="#i-package"/></svg></span> My Purchases</a>
+ <a class="dd-item" href="/transactions"><span><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg></span> Transactions</a>
+ <a class="dd-item" href="/settings"><span><svg class="icon i-settings" aria-hidden="true"><use href="#i-settings"/></svg></span> Settings</a>
+ <a class="dd-item" href="/terms"><span><svg class="icon i-scroll" aria-hidden="true"><use href="#i-scroll"/></svg></span> Terms &amp; Conditions</a>
+          <div class="dropdown-divider"></div>
+ <a class="dd-item dd-logout" href="#" onclick="logout()"><span><svg class="icon i-logout" aria-hidden="true"><use href="#i-logout"/></svg></span> Logout</a>
+        </div>
+      </div>
+    </div>
   </div>
 </nav>
 
@@ -224,6 +283,25 @@
 </div>
 
 <div id="toast" class="toast"></div>
+
+<!-- APP-STYLE BOTTOM TAB BAR (mobile only) -->
+<nav class="bottom-tabbar" id="bottomTabbar">
+  <button class="bt-item" id="btHome" onclick="window.location.href='/dashboard'">
+ <span class="bt-icon"><svg class="icon i-home" aria-hidden="true"><use href="#i-home"/></svg></span><span class="bt-label">Home</span>
+  </button>
+  <button class="bt-item" id="btMarket" onclick="window.location.href='/marketplace'">
+ <span class="bt-icon"><svg class="icon i-cart" aria-hidden="true"><use href="#i-cart"/></svg></span><span class="bt-label">Marketplace</span>
+  </button>
+  <button class="bt-item" id="btWallet" onclick="window.location.href='/deposit'">
+ <span class="bt-icon"><svg class="icon i-wallet" aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="bt-label">Wallet</span>
+  </button>
+  <button class="bt-item" id="btChat" onclick="window.location.href='/support'">
+ <span class="bt-icon"><svg class="icon i-message-circle" aria-hidden="true"><use href="#i-message-circle"/></svg></span><span class="bt-label">Support</span>
+  </button>
+  <button class="bt-item" id="btProfile" onclick="window.location.href='/settings'">
+ <span class="bt-icon"><svg class="icon i-user" aria-hidden="true"><use href="#i-user"/></svg></span><span class="bt-label">Profile</span>
+  </button>
+</nav>
 
 <script src="js/money.js?v=20260910a"></script>
 <script src="script.js?v=20260910a"></script>
