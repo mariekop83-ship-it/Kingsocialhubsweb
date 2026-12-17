@@ -2809,22 +2809,21 @@ async function mkCatSave(n,i){
     </div>
     <div id="tab-activation" class="tab-panel">
       <div class="sec">
- <div class="sec-title"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Create activation codes</div>
- <div class="info-box"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Paste your own codes below (one per line). Each code is sold to one buyer only: paste 50 and 50 people can buy one. The buyer pays from their wallet and receives one code to copy. Once sold, that code is never given to anyone else, and the page counts down (49 left, 1 sold...). Share the link (<strong>/activate/your-link-name</strong>) with buyers.</div>
+ <div class="sec-title"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Add activation code</div>
+ <div class="info-box"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Paste your own codes below (one per line). Each code is sold to one buyer only: paste 50 and 50 people can buy one. The buyer pays from their wallet and receives one code to copy. Once sold, that code is never given to anyone else, and the page counts down (49 left, 1 sold...). Everything you save here shows on the one public page <strong>/activation</strong> (no separate link is made).</div>
         <div class="fg"><label>Title *</label><input type="text" id="acTitle" placeholder="e.g. ₦5,000 Wallet Credit"/></div>
         <div class="fg"><label>Description (optional)</label><textarea id="acDesc" rows="2" placeholder="Shown on the buy page"></textarea></div>
         <div class="fg"><label>Codes to sell * (paste them here, one per line, max 5000)</label><textarea id="acCodes" rows="8" style="font-family:monospace" placeholder="CODE-1&#10;CODE-2&#10;CODE-3"></textarea><div id="acCodesCount" style="font-size:12px;color:var(--t2);margin-top:4px">0 codes</div></div>
         <div class="fg"><label>Value of each code (optional, e.g. 16 or 4)</label><input type="number" id="acCredit" min="0" step="any" placeholder="e.g. 16"/></div>
         <div class="fg"><label>Price per code (₦) * (0 = free)</label><input type="number" id="acPrice" min="0" step="any" placeholder="e.g. 4000"/></div>
-        <div class="fg"><label>Link name (optional, leave blank to make one)</label><input type="text" id="acSlug" placeholder="e.g. wallet-5k (letters, numbers, dashes)"/></div>
- <button class="btn-gold" onclick="createActivation()"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Save codes &amp; create link</button>
+ <button class="btn-gold" onclick="createActivation()"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Save activation code</button>
         <div id="acFb" class="fb"></div>
       </div>
       <div class="sec">
- <div class="sec-title"><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> All activation links (<span id="acCount">0</span>)</div>
+ <div class="sec-title"><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> All activation codes (<span id="acCount">0</span>)</div>
         <div class="tbl-wrap">
           <table>
-            <thead><tr><th>Title</th><th>Link</th><th>Value</th><th>Price</th><th>Total</th><th>Sold</th><th>Remaining</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Title</th><th>Value</th><th>Price</th><th>Total</th><th>Sold</th><th>Remaining</th><th>Actions</th></tr></thead>
             <tbody id="acBody"><tr><td colspan="8" style="text-align:center;padding:24px"><div class="spin" style="margin:0 auto"></div></td></tr></tbody>
           </table>
         </div>
@@ -5997,17 +5996,15 @@ async function loadActivationAdmin() {
   try {
     acLatest = await aFetch('/api/admin/activation-products');
     document.getElementById('acCount').textContent = acLatest.length;
-    if (!acLatest.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--t2);padding:24px">No activation links yet</td></tr>'; return; }
+    if (!acLatest.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--t2);padding:24px">No activation codes yet</td></tr>'; return; }
     tbody.innerHTML = acLatest.map(p => `<tr>
       <td><strong>${esc(p.title)}</strong>${p.active ? '' : '<div style="font-size:11.5px;color:var(--red)">Off: hidden from buyers</div>'}</td>
-      <td><a href="/activate/${esc(p.slug)}" target="_blank" rel="noopener" style="word-break:break-all">/activate/${esc(p.slug)}</a></td>
       <td>${Number(p.creditAmount) > 0 ? Number(p.creditAmount) : '<span style="color:var(--t2)">—</span>'}</td>
       <td>${acMoneyFmt(p.price)}</td>
       <td>${p.total}</td>
       <td>${p.sold} <div style="font-size:11.5px;color:var(--t2)">${acMoneyFmt(p.revenue)} taken</div></td>
       <td><strong>${p.remaining}</strong></td>
       <td><div class="act" style="flex-wrap:wrap;gap:6px">
-        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="copyActivationLink('${esc(p.slug)}')">Copy link</button>
         <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="showActivationCodes('${p._id}','${esc(p.title)}')">View codes</button>
         <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="addActivationCodes('${p._id}')">Restock</button>
         <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="editActivation('${p._id}')">Edit</button>
@@ -6023,15 +6020,15 @@ document.addEventListener('input', e => {
 });
 async function createActivation() {
   const fb = document.getElementById('acFb');
-  const body = { title: gv('acTitle'), description: gv('acDesc'), creditAmount: gv('acCredit'), price: gv('acPrice'), codes: document.getElementById('acCodes').value, slug: gv('acSlug') };
+  const body = { title: gv('acTitle'), description: gv('acDesc'), creditAmount: gv('acCredit'), price: gv('acPrice'), codes: document.getElementById('acCodes').value };
   if (!body.title) return setFb(fb, 'Title is required', 'err');
   if (!acCountPasted(body.codes)) return setFb(fb, 'Paste the codes you want to sell', 'err');
   if (body.price === '' || Number(body.price) < 0) return setFb(fb, 'Enter the price (0 or more)', 'err');
   setFb(fb, 'Saving codes...', '');
   try {
     const p = await aFetch('/api/admin/activation-products', 'POST', body);
-    setFb(fb, `Saved ${p.total} codes${p.duplicates ? ` (${p.duplicates} skipped: already on the site)` : ''}. Link: ${location.origin}/activate/${p.slug}`, 'ok');
-    ['acTitle', 'acDesc', 'acCredit', 'acPrice', 'acCodes', 'acSlug'].forEach(id => { document.getElementById(id).value = ''; });
+    setFb(fb, `Saved ${p.total} codes${p.duplicates ? ` (${p.duplicates} skipped: already on the site)` : ''}. It is now on the /activation page.`, 'ok');
+    ['acTitle', 'acDesc', 'acCredit', 'acPrice', 'acCodes'].forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('acCodesCount').textContent = '0 codes';
     loadActivationAdmin();
   } catch (e) { setFb(fb, e.message, 'err'); }
@@ -6131,7 +6128,7 @@ async function toggleActivation(id, active) {
   catch (e) { alert('Error: ' + e.message); }
 }
 async function deleteActivation(id) {
-  if (!confirm('Delete this activation link and all its unsold codes? This cannot be undone.')) return;
+  if (!confirm('Delete this activation code and all its unsold codes? This cannot be undone.')) return;
   try { await aFetch(`/api/admin/activation-products/${id}`, 'DELETE'); document.getElementById('acCodesSec').style.display = 'none'; loadActivationAdmin(); }
   catch (e) { alert('Error: ' + e.message); }
 }
