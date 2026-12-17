@@ -2801,6 +2801,38 @@ async function mkCatSave(n,i){
         </div>
       </div>
     </div>
+    <div id="tab-activation" class="tab-panel">
+      <div class="sec">
+ <div class="sec-title"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Create activation codes</div>
+ <div class="info-box"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Each code is sold to one buyer only. Make 50 codes and 50 people can buy one. The buyer pays from their wallet and receives one code to copy. Once sold, that code is never sold again. Share the link (<strong>/activate/your-link-name</strong>) with buyers.</div>
+        <div class="fg"><label>Title *</label><input type="text" id="acTitle" placeholder="e.g. ₦5,000 Wallet Credit"/></div>
+        <div class="fg"><label>Description (optional)</label><textarea id="acDesc" rows="2" placeholder="Shown on the buy page"></textarea></div>
+        <div class="fg"><label>Value of each code (₦) *</label><input type="number" id="acCredit" min="1" step="any" placeholder="e.g. 5000"/></div>
+        <div class="fg"><label>Price buyers pay (₦) * (0 = free)</label><input type="number" id="acPrice" min="0" step="any" placeholder="e.g. 4000"/></div>
+        <div class="fg"><label>How many codes to make * (max 5000)</label><input type="number" id="acQty" min="1" max="5000" placeholder="e.g. 50"/></div>
+        <div class="fg"><label>Link name (optional, leave blank to make one)</label><input type="text" id="acSlug" placeholder="e.g. wallet-5k (letters, numbers, dashes)"/></div>
+ <button class="btn-gold" onclick="createActivation()"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Create codes &amp; link</button>
+        <div id="acFb" class="fb"></div>
+      </div>
+      <div class="sec">
+ <div class="sec-title"><svg class="icon i-clipboard" aria-hidden="true"><use href="#i-clipboard"/></svg> All activation links (<span id="acCount">0</span>)</div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Title</th><th>Link</th><th>Value</th><th>Price</th><th>Total</th><th>Sold</th><th>Remaining</th><th>Actions</th></tr></thead>
+            <tbody id="acBody"><tr><td colspan="8" style="text-align:center;padding:24px"><div class="spin" style="margin:0 auto"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="sec" id="acCodesSec" style="display:none">
+ <div class="sec-title"><svg class="icon i-key" aria-hidden="true"><use href="#i-key"/></svg> Codes: <span id="acCodesTitle"></span></div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Status</th><th>Value</th><th>Bought by</th><th>Sold at</th></tr></thead>
+            <tbody id="acCodesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
     <div id="tab-weeklyreward" class="tab-panel">
       <div class="sec">
  <div class="sec-title"><svg class="icon i-trophy" aria-hidden="true"><use href="#i-trophy"/></svg> Weekly Top Buyer Reward</div>
@@ -3100,6 +3132,7 @@ const ADMIN_NAV = [
     { tab:'emaildelivery', icon:'i-mail',      label:'Email delivery', owner:true },
     { tab:'campaigns',     icon:'i-megaphone', label:'Campaigns',      owner:true },
     { tab:'ads',           icon:'i-megaphone', label:'Ads',            owner:true },
+    { tab:'activation',    icon:'i-key',       label:'Activation codes', owner:true, keywords:'activation code codes voucher credit sell link' },
     { tab:'weeklyreward',  icon:'i-trophy',    label:'Weekly reward',  owner:true },
     { tab:'welcomepopup', icon:'i-zap',       label:'Welcome popup',  owner:true, keywords:'welcome popup whatsapp channel announcement' },
     { tab:'marketplacenotice', icon:'i-alert-triangle', label:'Marketplace notice', owner:true, keywords:'marketplace notice important warning terms popup entry logs store' },
@@ -3256,6 +3289,7 @@ function switchTab(name,el) {
   if(name==='fraud')        { loadSuspiciousEmails(); loadReferralClusters(); }
   if(name==='ads')          { loadAds(); }
   if(name==='giveaways')    loadGiveaways();
+  if(name==='activation')   loadActivationAdmin();
   if(name==='notifbar')     nbLoad();
   if(name==='weeklyreward') initWeeklyReward();
   if(name==='chatadmin')    loadChatGroups();
@@ -5947,6 +5981,100 @@ async function deleteGiveaway(id) {
   if(!confirm('Permanently delete this giveaway? This cannot be undone.')) return;
   try { await aFetch(`/api/admin/giveaways/${id}`,'DELETE'); loadGiveaways(); }
   catch(e){ alert('Error: '+e.message); }
+}
+// ── ACTIVATION CODES (owner only) ─────────────────────────────
+let acLatest = [];
+const acMoneyFmt = n => '₦' + Number(n || 0).toLocaleString('en-NG');
+async function loadActivationAdmin() {
+  const tbody = document.getElementById('acBody');
+  if (!tbody) return;
+  try {
+    acLatest = await aFetch('/api/admin/activation-products');
+    document.getElementById('acCount').textContent = acLatest.length;
+    if (!acLatest.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--t2);padding:24px">No activation links yet</td></tr>'; return; }
+    tbody.innerHTML = acLatest.map(p => `<tr>
+      <td><strong>${esc(p.title)}</strong>${p.active ? '' : '<div style="font-size:11.5px;color:var(--red)">Off: hidden from buyers</div>'}</td>
+      <td><a href="/activate/${esc(p.slug)}" target="_blank" rel="noopener" style="word-break:break-all">/activate/${esc(p.slug)}</a></td>
+      <td>${acMoneyFmt(p.creditAmount)}</td>
+      <td>${acMoneyFmt(p.price)}</td>
+      <td>${p.total}</td>
+      <td>${p.sold} <div style="font-size:11.5px;color:var(--t2)">${acMoneyFmt(p.revenue)} taken</div></td>
+      <td><strong>${p.remaining}</strong></td>
+      <td><div class="act" style="flex-wrap:wrap;gap:6px">
+        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="copyActivationLink('${esc(p.slug)}')">Copy link</button>
+        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="showActivationCodes('${p._id}','${esc(p.title)}')">View codes</button>
+        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="addActivationCodes('${p._id}')">Add codes</button>
+        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="editActivationPrice('${p._id}',${Number(p.price)})">Edit price</button>
+        <button class="btn-gold" style="padding:6px 10px;font-size:12px" onclick="toggleActivation('${p._id}',${!p.active})">${p.active ? 'Turn off' : 'Turn on'}</button>
+        <button class="btn-del" onclick="deleteActivation('${p._id}')"><svg class="icon i-trash" aria-hidden="true"><use href="#i-trash"/></svg> Delete</button>
+      </div></td>
+    </tr>`).join('');
+  } catch (e) { tbody.innerHTML = `<tr><td colspan="8" style="color:var(--red);padding:16px">${esc(e.message)}</td></tr>`; }
+}
+async function createActivation() {
+  const fb = document.getElementById('acFb');
+  const body = { title: gv('acTitle'), description: gv('acDesc'), creditAmount: gv('acCredit'), price: gv('acPrice'), quantity: gv('acQty'), slug: gv('acSlug') };
+  if (!body.title) return setFb(fb, 'Title is required', 'err');
+  if (!(Number(body.creditAmount) > 0)) return setFb(fb, 'Credit amount must be more than 0', 'err');
+  if (body.price === '' || Number(body.price) < 0) return setFb(fb, 'Enter the price (0 or more)', 'err');
+  if (!(Number(body.quantity) >= 1)) return setFb(fb, 'Enter how many codes to make', 'err');
+  setFb(fb, 'Creating codes...', '');
+  try {
+    const p = await aFetch('/api/admin/activation-products', 'POST', body);
+    setFb(fb, `Made ${p.total} codes. Link: ${location.origin}/activate/${p.slug}`, 'ok');
+    ['acTitle', 'acDesc', 'acCredit', 'acPrice', 'acQty', 'acSlug'].forEach(id => { document.getElementById(id).value = ''; });
+    loadActivationAdmin();
+  } catch (e) { setFb(fb, e.message, 'err'); }
+}
+function copyActivationLink(slug) {
+  navigator.clipboard?.writeText(`${location.origin}/activate/${slug}`).then(() => alert('Link copied'));
+}
+async function showActivationCodes(id, title) {
+  const sec = document.getElementById('acCodesSec');
+  const body = document.getElementById('acCodesBody');
+  document.getElementById('acCodesTitle').textContent = title;
+  sec.style.display = '';
+  body.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px"><div class="spin" style="margin:0 auto"></div></td></tr>';
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    const codes = await aFetch(`/api/admin/activation-products/${id}/codes`);
+    if (!codes.length) { body.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--t2);padding:24px">No codes yet</td></tr>'; return; }
+    body.innerHTML = codes.map(c => `<tr>
+      <td style="font-family:monospace;font-weight:700">${esc(c.code)}</td>
+      <td>${c.status === 'sold' ? '<span class="badge b-red">Sold</span>' : '<span class="badge b-green">Unsold</span>'}</td>
+      <td>${acMoneyFmt(c.creditAmount)}</td>
+      <td>${c.status === 'sold' ? esc(c.buyerName || '—') : '<span style="color:var(--t2)">—</span>'}</td>
+      <td style="color:var(--t2);font-size:12px">${c.soldAt ? new Date(c.soldAt).toLocaleString('en-NG') : '—'}</td>
+    </tr>`).join('');
+  } catch (e) { body.innerHTML = `<tr><td colspan="5" style="color:var(--red);padding:16px">${esc(e.message)}</td></tr>`; }
+}
+async function addActivationCodes(id) {
+  const q = prompt('How many more codes to add? (1 to 5000)');
+  if (q === null) return;
+  const quantity = Math.floor(Number(q));
+  if (!(quantity >= 1 && quantity <= 5000)) return alert('Enter a number from 1 to 5000');
+  try {
+    const r = await aFetch(`/api/admin/activation-products/${id}/add-codes`, 'POST', { quantity });
+    alert(`Added ${quantity} code(s). Remaining: ${r.remaining}`);
+    loadActivationAdmin();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+async function editActivationPrice(id, current) {
+  const v = prompt('New price in ₦ (0 = free). Applies to future purchases only.', String(current));
+  if (v === null) return;
+  const price = Number(v);
+  if (!(price >= 0)) return alert('Enter a price of 0 or more');
+  try { await aFetch(`/api/admin/activation-products/${id}`, 'PUT', { price }); loadActivationAdmin(); }
+  catch (e) { alert('Error: ' + e.message); }
+}
+async function toggleActivation(id, active) {
+  try { await aFetch(`/api/admin/activation-products/${id}`, 'PUT', { active }); loadActivationAdmin(); }
+  catch (e) { alert('Error: ' + e.message); }
+}
+async function deleteActivation(id) {
+  if (!confirm('Delete this activation link and all its unsold codes? This cannot be undone.')) return;
+  try { await aFetch(`/api/admin/activation-products/${id}`, 'DELETE'); document.getElementById('acCodesSec').style.display = 'none'; loadActivationAdmin(); }
+  catch (e) { alert('Error: ' + e.message); }
 }
 // ── WEEKLY TOP-BUYER REWARD (owner only) ──────────────────────
 // Populates the week dropdown with recent Mondays (this week + the last 7), then loads whichever
