@@ -1,17 +1,47 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rent a Number | King Social Hub</title>
-<style>body{background:#000;color:#eafff1;font-family:system-ui,sans-serif;margin:0;padding:14px}main{max-width:640px;margin:auto}a{color:#4ade80}select,button{font:inherit;width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #16532f;background:#0a0f0c;color:inherit}button{background:#16a34a;font-weight:800}.card{border:1px solid #16532f;border-radius:16px;padding:14px;margin:10px 0;overflow-wrap:anywhere}</style></head>
-<body><main><a href="/dashboard">← Dashboard</a><h1>Rent a Number</h1><select id="c"><option value="">Choose a country</option></select><select id="s"><option value="">Choose app and period</option></select><button id="b">Rent number</button><p id="m" role="status"></p><h2>My rentals</h2><div id="o"></div><p><a href="/rental-old">Rentals bought before this update</a></p></main>
+<script src="/js/auth-keeper.js?v=1"></script><link rel="preconnect" href="https://fonts.googleapis.com"/><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/><link rel="stylesheet" href="/style.css?v=20260910a"/><link rel="stylesheet" href="/css/marketplace-standard.css?v=1"/><link rel="stylesheet" href="/css/numbers-redesign.css?v=2"/><link rel="stylesheet" href="/css/app-structure.css?v=3"/><link rel="stylesheet" href="/theme.css?v=20260910a"/><link rel="stylesheet" href="/css/layout-polish.css?v=20260910a"/><link rel="stylesheet" href="/css/pro-polish.css?v=20260910a"/><link rel="stylesheet" href="/css/announce.css"/><link rel="stylesheet" href="/css/redesign.css?v=20260910a"/><link rel="stylesheet" href="/brand.css"/><link rel="stylesheet" href="/css/mobile-fix.css"><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/css/king-brand.css?v=20261022"><link rel="stylesheet" href="/css/king-mobile-polish.css?v=1"><link rel="stylesheet" href="/css/king-glass-ui.css?v=1"><link rel="stylesheet" href="/css/page-transitions.css?v=1"><link rel="stylesheet" href="/css/responsive-device-fit.css?v=1"><link rel="stylesheet" href="/css/ksh-header-clean.css?v=20261022b"><link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c"><link rel="stylesheet" href="/css/king-select-sheet.css?v=3"><style>
+body{background:#000;color:#eafff1;padding-bottom:110px}.rw{max-width:640px;margin:auto;padding:14px}
+.rtop{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#07130c;border-bottom:1px solid #16532f}
+.rtop button{background:#0f2a1b;color:#eafff1;border:1px solid #16532f;border-radius:999px;padding:9px 15px;font-weight:800}
+#menu{display:none;position:sticky;top:62px;z-index:49;background:#07130c;border-bottom:1px solid #16532f}#menu.on{display:block}#menu a{display:block;padding:13px 18px;color:#eafff1;text-decoration:none}
+.card{background:linear-gradient(180deg,#0e1511,#070a08);border:1px solid #16532f;border-radius:18px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.tabs{display:flex;gap:8px}.tabs button,.act{flex:1;padding:12px;border-radius:12px;border:1px solid #16532f;background:#0a0f0c;color:#eafff1;font-weight:800}.tabs button.on,.act.go{background:#16a34a;color:#03140a}
+.rw select,.rw input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #16532f;background:#0a0f0c;color:#eafff1}
+.num{font:800 21px monospace;margin:8px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.dim{color:#86a894;font-size:13px}.code{margin-top:8px;padding:12px;border-radius:12px;background:#0f2a1b;border:1px solid #22c55e}
+</style></head><body>
+<header class="rtop"><button id="back" type="button">&larr; Back</button><b>Rent a Number</b><button id="ham" type="button" aria-label="Menu" aria-expanded="false">&#9776; Menu</button></header>
+<nav id="menu"><a href="/dashboard">Dashboard</a><a href="/buy-number">Buy numbers</a><a href="/buy-number-2">Buy Number 2</a><a href="/marketplace">Marketplace</a><a href="/deposit">Add money</a><a href="/transactions">Transactions</a><a href="/support">Support</a></nav>
+<main class="rw">
+<div class="tabs"><button id="t-new" class="on">Rent</button><button id="t-live">Active</button><button id="t-past">History</button></div>
+<p id="msg" class="dim" role="status"></p>
+<section id="new" class="card"><select id="c"><option value="">Choose a country</option></select><input id="q" placeholder="Search apps"><div id="list" class="dim">Choose a country to see prices.</div></section>
+<section id="orders"></section>
+</main>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),naira=n=>'₦'+Number(n).toLocaleString('en-NG');
 const token=localStorage.getItem('ksl_token')||localStorage.getItem('token');if(!token)location.href='/login?next=/rental';
-async function api(u,body){const r=await fetch('/api/rent1/'+u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
-const say=e=>$('m').textContent=e.message||e;let rows=[],list=[];
+$('back').onclick=()=>{if(document.referrer.startsWith(location.origin)&&history.length>1)history.back();else location.href='/buy-number'};
+$('ham').onclick=()=>$('ham').setAttribute('aria-expanded',$('menu').classList.toggle('on'));
+async function api(u,body){const r=await fetch('/api/rent1/'+u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});if(r.status===401)location.href='/login?next=/rental';const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const say=e=>$('msg').textContent=e.message||e,ask=t=>window.KingUI?KingUI.confirm(t):Promise.resolve(confirm(t));
+let rows=[],orders=[],tab='new',busy=false;
+function prices(){const q=$('q').value.toLowerCase();$('list').innerHTML=rows.filter(r=>r.name.toLowerCase().includes(q)).map(r=>`<div class="card row"><div><b>${esc(r.name)}</b><div class="dim">${r.days} days</div></div><button class="act go" style="flex:0 0 auto" data-buy="${esc(r.id)}">${naira(r.price)}</button></div>`).join('')||'Nothing available.'}
+function left(d){const m=Math.max(0,Math.floor((new Date(d)-Date.now())/60000));return `${Math.floor(m/1440)}d ${Math.floor(m%1440/60)}h ${m%60}m left`}
+function draw(){const live=tab==='live';$('new').hidden=tab!=='new';$('orders').hidden=tab==='new';
+$('orders').innerHTML=orders.filter(o=>(o.status==='active'||o.status==='review')===live).map(o=>`<div class="card"><div class="row"><b>${esc(o.service)}</b><span class="dim">${esc(o.status)}</span></div>${o.number?`<div class="row"><span class="num">+${esc(o.number)}</span><button class="act" style="flex:0 0 auto" data-copy="+${esc(o.number)}">Copy</button></div>`:''}<div class="dim">${esc(o.country)} · ${naira(o.price)}${o.expiresAt?' · '+(o.status==='active'?left(o.expiresAt):'ended '+new Date(o.expiresAt).toLocaleDateString()):''}</div>${o.codes.map(c=>`<div class="code">${esc(c.text||c.code)}</div>`).join('')}${o.status==='active'&&!o.codes.length?'<p class="dim">Waiting for a code…</p>':''}${o.canCancel?`<div class="row"><button class="act" data-cancel="${o.id}">Cancel &amp; refund</button></div>`:''}</div>`).join('')||`<p class="dim">${live?'No active numbers.':'No history yet.'}</p>`;
+if(!live)$('orders').innerHTML+='<p><a href="/rental-old">Rentals bought before this update</a></p>'}
+function show(t){tab=t;['new','live','past'].forEach(x=>$('t-'+x).classList.toggle('on',x===t));draw()}
+['new','live','past'].forEach(x=>$('t-'+x).onclick=()=>show(x));
+async function load(){try{orders=await api('orders');draw();poll()}catch(e){say(e)}}
+async function poll(){if(busy)return;busy=true;for(const o of orders.filter(x=>x.status==='active')){try{Object.assign(o,await api('sms/'+o.id))}catch{}}busy=false;draw()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-buy],[data-copy],[data-cancel]');if(!b)return;const d=b.dataset;
+try{if(d.copy){await navigator.clipboard.writeText(d.copy);say('Number copied.')}
+else if(d.cancel){if(await ask('Cancel and refund this number?')){await api('cancel/'+d.cancel,{});load()}}
+else{const r=rows.find(x=>x.id===d.buy);if(!(await ask(`Rent ${r.name} for ${r.days} days at ${naira(r.price)}?`)))return;b.disabled=true;say((await api('buy',{country:$('c').value,id:r.id,ref:crypto.randomUUID()})).message);await load();show('live')}}catch(x){say(x);b.disabled=false}});
 api('countries').then(l=>l.forEach(x=>$('c').add(new Option(x.country_name,x.country_code)))).catch(say);
-$('c').onchange=async()=>{$('s').length=1;try{rows=await api('services?country='+$('c').value);rows.forEach(r=>$('s').add(new Option(`${r.name} · ${r.days} days · ${naira(r.price)}`,r.id)));say(rows.length?'':'Nothing available.')}catch(e){say(e)}};
-$('b').onclick=async()=>{const r=rows.find(x=>x.id===$('s').value);if(!r||!confirm(`Rent for ${naira(r.price)}?`))return;$('b').disabled=true;try{say((await api('buy',{country:$('c').value,id:r.id,ref:crypto.randomUUID()})).message)}catch(e){say(e)}$('b').disabled=false;load()};
-function draw(){$('o').innerHTML=list.map(o=>`<div class="card"><b>${esc(o.service)} · ${esc(o.country)}</b><div>${o.number?'+'+esc(o.number):''}</div><small>${esc(o.status)}${o.expiresAt?' · expires '+new Date(o.expiresAt).toLocaleString():''}</small>${o.codes.map(c=>`<div class="card">${esc(c.text||c.code)}</div>`).join('')}${o.canCancel?`<button onclick="cancelR('${o.id}')">Cancel &amp; refund</button>`:''}</div>`).join('')||'No rentals yet.'}
-async function load(){try{list=await api('orders');draw();poll()}catch(e){say(e)}}
-async function poll(){for(const o of list.filter(x=>x.status==='active')){try{Object.assign(o,await api('sms/'+o.id))}catch{}}draw()}
-async function cancelR(id){if(!confirm('Cancel and refund?'))return;try{await api('cancel/'+id,{})}catch(e){say(e)}load()}
-load();setInterval(poll,8000);
-</script></body></html>
+$('c').onchange=async()=>{rows=[];$('list').textContent='Loading…';try{rows=await api('services?country='+$('c').value)}catch(e){say(e)}prices()};
+$('q').oninput=prices;load();setInterval(poll,8000);
+</script>
+<script src="/js/app-shell.js?v=3" defer></script>
+<script src="/js/loader-failsafe.js?v=1" defer></script>
+</body></html>
