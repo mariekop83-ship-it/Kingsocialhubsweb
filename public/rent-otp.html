@@ -1,0 +1,17 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rent a Number | King Social Hub</title>
+<style>body{background:#000;color:#eafff1;font-family:system-ui,sans-serif;margin:0;padding:14px}main{max-width:640px;margin:auto}a{color:#4ade80}select,button{font:inherit;width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #16532f;background:#0a0f0c;color:inherit}button{background:#16a34a;font-weight:800}.card{border:1px solid #16532f;border-radius:16px;padding:14px;margin:10px 0;overflow-wrap:anywhere}</style></head>
+<body><main><a href="/dashboard">← Dashboard</a><h1>Rent a Number</h1><select id="c"><option value="">Choose a country</option></select><select id="s"><option value="">Choose app and period</option></select><button id="b">Rent number</button><p id="m" role="status"></p><h2>My rentals</h2><div id="o"></div><p><a href="/rental-old">Rentals bought before this update</a></p></main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),naira=n=>'₦'+Number(n).toLocaleString('en-NG');
+const token=localStorage.getItem('ksl_token')||localStorage.getItem('token');if(!token)location.href='/login?next=/rental';
+async function api(u,body){const r=await fetch('/api/rent1/'+u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const say=e=>$('m').textContent=e.message||e;let rows=[],list=[];
+api('countries').then(l=>l.forEach(x=>$('c').add(new Option(x.country_name,x.country_code)))).catch(say);
+$('c').onchange=async()=>{$('s').length=1;try{rows=await api('services?country='+$('c').value);rows.forEach(r=>$('s').add(new Option(`${r.name} · ${r.days} days · ${naira(r.price)}`,r.id)));say(rows.length?'':'Nothing available.')}catch(e){say(e)}};
+$('b').onclick=async()=>{const r=rows.find(x=>x.id===$('s').value);if(!r||!confirm(`Rent for ${naira(r.price)}?`))return;$('b').disabled=true;try{say((await api('buy',{country:$('c').value,id:r.id,ref:crypto.randomUUID()})).message)}catch(e){say(e)}$('b').disabled=false;load()};
+function draw(){$('o').innerHTML=list.map(o=>`<div class="card"><b>${esc(o.service)} · ${esc(o.country)}</b><div>${o.number?'+'+esc(o.number):''}</div><small>${esc(o.status)}${o.expiresAt?' · expires '+new Date(o.expiresAt).toLocaleString():''}</small>${o.codes.map(c=>`<div class="card">${esc(c.text||c.code)}</div>`).join('')}${o.canCancel?`<button onclick="cancelR('${o.id}')">Cancel &amp; refund</button>`:''}</div>`).join('')||'No rentals yet.'}
+async function load(){try{list=await api('orders');draw();poll()}catch(e){say(e)}}
+async function poll(){for(const o of list.filter(x=>x.status==='active')){try{Object.assign(o,await api('sms/'+o.id))}catch{}}draw()}
+async function cancelR(id){if(!confirm('Cancel and refund?'))return;try{await api('cancel/'+id,{})}catch(e){say(e)}load()}
+load();setInterval(poll,8000);
+</script></body></html>

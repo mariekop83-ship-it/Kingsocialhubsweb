@@ -4,7 +4,7 @@
 <script src="/js/auth-keeper.js?v=1"></script>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-<title>Buy Number 1 — King Social Hub</title>
+<title>Buy Number 2 — King Social Hub</title>
 <meta name="description" content="Rent a virtual number for SMS/OTP verification on King Social Hub."/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/><meta name="theme-color" content="#16a34a"/>
@@ -274,7 +274,7 @@ if (typeof window.kslConfirm !== 'function') {
 <link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c">
 
 <style id="b1-redesign">
-/* Buy Number 1 redesign — black & green. Layout is re-ordered with CSS only, every feature is kept. */
+/* Buy Number 2 redesign — black & green. Layout is re-ordered with CSS only, every feature is kept. */
 html,body{background:#000!important}
 body{color:#eafff1}
 .wrap{display:flex!important;flex-direction:column;max-width:640px!important;margin:0 auto!important;padding:14px 14px 48px!important}
@@ -471,7 +471,7 @@ details[open]>.how-sum{margin-bottom:6px}
   </div>
 
   <style>
-    /* Server switcher — Unavailable option vs Buy Number 1 */
+    /* Server switcher — Unavailable option vs Buy Number 2 */
     .srv-tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
     .srv-tab{flex:1 1 150px;padding:12px 10px;border-radius:12px;border:1px solid var(--border2,#2a2a40);
       background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;text-align:left;line-height:1.35}
@@ -591,7 +591,7 @@ details[open]>.how-sum{margin-bottom:6px}
         <span class="srv-ico"><svg class="icon i-globe" aria-hidden="true"><use href="#i-globe"/></svg></span>
         <span class="srv-body">
           <span class="online-pill" id="srvPill2"><span class="pdot"></span>Online</span>
-          <h4>Buy Number 1</h4>
+          <h4>Buy Number 2</h4>
           <span class="srv-sub">Every service &amp; country · live prices</span>
           <span class="srv-sub" id="srvHealth2">Checking availability…</span>
         </span>
@@ -682,13 +682,13 @@ details[open]>.how-sum{margin-bottom:6px}
     </div>
   </div>
 
-  <!-- STEP 2B: Buy Number 1 — service → country → provider -->
+  <!-- STEP 2B: Buy Number 2 — service → country → provider -->
   <div class="card" id="numPickStep2" style="display:none">
-    <h3>2. Choose a Number <span class="stock-chip">Buy Number 1</span></h3>
+    <h3>2. Choose a Number <span class="stock-chip">Buy Number 2</span></h3>
 
     <div id="numEmptyState2" class="empty" style="display:none">
       <div class="icon"><svg class="icon i-wrench" aria-hidden="true"><use href="#i-wrench"/></svg></div>
-      <p style="font-weight:800;color:#eeeef5;margin-bottom:6px">Buy Number 1 is unavailable right now</p>
+      <p style="font-weight:800;color:#eeeef5;margin-bottom:6px">Buy Number 2 is unavailable right now</p>
       <p style="font-size:13px">Please try Unavailable option, or check back shortly.</p>
     </div>
 
@@ -1132,7 +1132,7 @@ let s1UserPickedCountry = false;
 window.addEventListener('pageshow', () => { if (!numCurrentOrder) { s1UserPickedCountry = false; clearS1Selection(); } });
 window.addEventListener('load', () => setTimeout(() => { if (!s1UserPickedCountry && !numCurrentOrder) clearS1Selection(); }, 300));
 
-// ── Unavailable option search (same feel as Buy Number 1) ──
+// ── Unavailable option search (same feel as Buy Number 2) ──
 function filterS1Countries() {
   const q = document.getElementById('s1CountrySearch').value.trim().toLowerCase();
   const list = numCountries.filter(c => !q || c.name.toLowerCase().includes(q) || String(c.code).toLowerCase() === q);
@@ -1245,7 +1245,7 @@ function showNumWaitStep(order) {
   const countdownEl = document.getElementById('numCountdown'); if (countdownEl) countdownEl.className = 'countdown pending-time';
   const waNote = document.getElementById('numWaNote'); if (waNote) waNote.style.display = 'none';
   renderCopySteps();
-  // Buy Number 1 covers dozens of
+  // Buy Number 2 covers dozens of
   // unrelated services, so a one-size instruction like this would be misleading there.
   renderWaInstructions(false);
   const statusNote = document.getElementById('numStatusNote');
@@ -1385,7 +1385,7 @@ async function loadNumOrders() {
     list.innerHTML = orders.map(o => `
       <div class="order-row" onclick="window.location.href='/number-history?order=${o.id}'">
         <span>${esc(o.provider)} — ${esc(o.country)}<div class="meta">${esc(o.phoneNumber)} · ${new Date(o.createdAt).toLocaleDateString('en-NG',{day:'numeric',month:'short'})}</div></span>
-        <a href="/active-number?s=${o.product==='Buy Number 2'?2:o.product==='Buy Number 1'?1:3}&id=${encodeURIComponent(o.id)}" onclick="event.stopPropagation()" style="margin:0 10px;padding:6px 12px;border-radius:8px;background:#22c55e;color:#06130b;font-weight:800;text-decoration:none;white-space:nowrap">Open</a><b style="color:${o.status === 'delivered' ? '#00d46a' : '#8888a8'}">${o.status === 'delivered' ? '<svg class="icon i-check-circle" aria-hidden="true"><use href="#i-check-circle"/></svg> OTP received' : o.status === 'expired' ? 'Refunded' : o.status === 'cancelled' ? 'Cancelled' : '⏳ Pending'} ›</b>
+        <a href="/active-number?s=${o.product==='Buy Number 2'?2:o.product==='Buy Number 2'?1:3}&id=${encodeURIComponent(o.id)}" onclick="event.stopPropagation()" style="margin:0 10px;padding:6px 12px;border-radius:8px;background:#22c55e;color:#06130b;font-weight:800;text-decoration:none;white-space:nowrap">Open</a><b style="color:${o.status === 'delivered' ? '#00d46a' : '#8888a8'}">${o.status === 'delivered' ? '<svg class="icon i-check-circle" aria-hidden="true"><use href="#i-check-circle"/></svg> OTP received' : o.status === 'expired' ? 'Refunded' : o.status === 'cancelled' ? 'Cancelled' : '⏳ Pending'} ›</b>
       </div>
     `).join('');
   } catch (e) { list.innerHTML = 'Could not load orders.'; }
@@ -1412,7 +1412,7 @@ function renderActiveNumbers(activeOrders) {
       <td>${esc(o.phoneNumber)}</td>
       <td>${o.code ? `<span class="an-code">${esc(o.code)}</span>` : '<span class="an-waiting">waiting…</span>'}</td>
       <td class="an-time">${mm}:${ss}</td>
-      <td><a href="/active-number?s=${o.product==='Buy Number 2'?2:o.product==='Buy Number 1'?1:3}&id=${encodeURIComponent(o.id)}" onclick="event.stopPropagation()" style="padding:5px 10px;border-radius:8px;background:#22c55e;color:#06130b;font-weight:800;text-decoration:none">Open</a></td>
+      <td><a href="/active-number?s=${o.product==='Buy Number 2'?2:o.product==='Buy Number 2'?1:3}&id=${encodeURIComponent(o.id)}" onclick="event.stopPropagation()" style="padding:5px 10px;border-radius:8px;background:#22c55e;color:#06130b;font-weight:800;text-decoration:none">Open</a></td>
     </tr>`;
   }).join('');
 }
@@ -1433,7 +1433,7 @@ async function loadNumServers() {
   g2DefaultOperator = s2?.defaultOperator || 'any';
   document.getElementById('srvTab1').disabled = !(s1 && s1.enabled);
   document.getElementById('srvTab2').disabled = !(s2 && s2.enabled);
-  // Nothing is pre-selected — the customer first sees only "Unavailable option" and "Buy Number 1", and the
+  // Nothing is pre-selected — the customer first sees only "Unavailable option" and "Buy Number 2", and the
   // instructions, notifications, rules and buying form only appear once they tap one.
   loadNumServerHealth();
   clearInterval(window._srvHealthTimer);
@@ -1493,7 +1493,7 @@ const SERVER_GUIDE = {
     ]
   },
   server2: {
-    title: 'Buy Number 1 & countries',
+    title: 'Buy Number 2 & countries',
     notice: 'Stock and prices here change every few seconds. Availability is re-checked automatically and once more right before your wallet is charged, so you never pay a stale price.',
     steps: [
       'Install the app you want to verify <i>before</i> buying.',
@@ -1520,7 +1520,7 @@ function selectServer(id) {
 
   // The old WhatsApp-specific notice is not applicable to this number service.
   // covers many other services where this doesn't apply, so it only shows here, every time
-  // Unavailable option is opened (not on general page load, and not for Buy Number 1).
+  // Unavailable option is opened (not on general page load, and not for Buy Number 2).
   if (id === 'server1' && !localStorage.getItem('kls_s1_news')) { document.getElementById('annOverlay').classList.add('show'); localStorage.setItem('kls_s1_news', '1'); }
   else document.getElementById('annOverlay').classList.remove('show');
 
@@ -1531,7 +1531,7 @@ function selectServer(id) {
   const bar = document.getElementById('numTopBar');
   bar.style.display = 'flex';
   document.getElementById('numTopBarTitle').textContent =
-    id === 'server2' ? 'Buy Number 1' : 'Unavailable option';
+    id === 'server2' ? 'Buy Number 2' : 'Unavailable option';
 
   document.getElementById('numPickStep').style.display = id === 'server1' ? 'block' : 'none';
   document.getElementById('numPickStep2').style.display = id === 'server2' ? 'block' : 'none';
@@ -1545,7 +1545,7 @@ function selectServer(id) {
   document.getElementById('numServerSteps').innerHTML = guide.steps.map(t => `<li>${t}</li>`).join('');
   document.getElementById('numServerNotifs').innerHTML = guide.notifs.map(t => `<li>${t}</li>`).join('');
   renderWaInstructions();
-  // Unavailable option's instructions live in the pinned panel below (renderWaInstructions); Buy Number 1
+  // Unavailable option's instructions live in the pinned panel below (renderWaInstructions); Buy Number 2
   // covers dozens of unrelated services, so this WhatsApp-specific card never applies there.
   document.getElementById('numHowToCard').style.display = 'none';
   document.getElementById('numRulesCard').style.display = 'block';
@@ -1569,7 +1569,7 @@ function toggleWaInstructions() {
   renderWaInstructions(true);
 }
 
-// Back to the bare "Unavailable option / Buy Number 1" choice — hides everything server-specific again.
+// Back to the bare "Unavailable option / Buy Number 2" choice — hides everything server-specific again.
 function backToServers() {
   ['numServerIntro', 'numHowToCard', 'numRulesCard', 'numOrdersCard', 'numPickStep', 'numPickStep2', 'numTopBar']
     .forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
@@ -1985,7 +1985,7 @@ async function onG2ServiceChange() {
 }
 
 // ── Live availability ────────────────────────────────────────────────────────
-// Providers/prices on Buy Number 1 move constantly, so the picker is re-checked on a
+// Providers/prices on Buy Number 2 move constantly, so the picker is re-checked on a
 // timer, on demand, and once more right before the wallet is charged.
 let g2AvailTimer = null;
 let g2LastChecked = null;
@@ -2168,14 +2168,14 @@ function dismissAnnouncement() {
 }
 
 (async function initBuyNumberPage() {
-  selectServer('server2'); // go straight into Buy Number 1 — the old chooser page is never painted
+  selectServer('server2'); // go straight into Buy Number 2 — the old chooser page is never painted
   window.scrollTo(0, 0);
   loadBalance();
-  loadG2Services(); // Buy Number 1 services start loading immediately, in parallel
+  loadG2Services(); // Buy Number 2 services start loading immediately, in parallel
   await loadNumOptions(); // countries must be loaded first — renderActiveNumbers looks up flags from numCountries
   await loadNumServers(); // load provider status
   const _s2 = numServersInfo.find(x => x.id === 'server2');
-  if (_s2 && !_s2.enabled) { backToServers(); } // Buy Number 1 switched off: show the chooser instead of a blank page
+  if (_s2 && !_s2.enabled) { backToServers(); } // Buy Number 2 switched off: show the chooser instead of a blank page
   else if (activeNumberServer === 'server2') { document.getElementById('numServerCard').style.display='none'; try { applyG2ProviderMode(); } catch (_) {} } // re-apply once the real server settings are known
 
 
@@ -2289,13 +2289,13 @@ function dismissAnnouncement() {
       }
     }
 
-    // Buy Number 1 — country tile + country suggestions
+    // Buy Number 2 — country tile + country suggestions
     upgradeFlag(document.getElementById('g2CountryValueText'));
     const g2iso = (document.getElementById('g2CountryValueText')?.querySelector('.flag-img')?.src.match(/\/w40\/([a-z]{2})\./) || [])[1];
     if (g2iso) mirrorTileIcon('g2CountryValueText', flagImgHtml(g2iso));
     document.querySelectorAll('#g2CountrySugg .si-name').forEach(upgradeFlag);
 
-    // Buy Number 1 — service tile mirrors the chosen app logo into the icon slot
+    // Buy Number 2 — service tile mirrors the chosen app logo into the icon slot
     const svcImg = document.getElementById('g2ServiceValueText')?.querySelector('img.app-ico');
     if (svcImg) mirrorTileIcon('g2ServiceValueText', svcImg.outerHTML);
 
