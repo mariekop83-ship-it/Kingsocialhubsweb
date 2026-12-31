@@ -192,7 +192,7 @@
 <link rel="stylesheet" href="/css/ksh-header-clean.css?v=20261022b">
 <script src="/js/ksh-menu-guard.js?v=20261022b" defer></script>
 <link rel="stylesheet" href="/css/ksh-ui-fixes.css?v=20261022c">
-<style>a[href="/temp-email"],a[href="/vtu"],a[href="/telegram-tick"]{display:none!important}</style>
+<style>a[href="/temp-email"],a[href="/vtu"],a[href="/telegram-tick"],a[href="/activation"],a[href="/websites"]{display:none!important}</style>
 </head>
 <body>
 <!-- SVG SPRITES -->
@@ -741,7 +741,7 @@
     return (d.products||[]).map(function(p){return {title:p.title,picture:p.picture,price:p.price,inStock:p.inStock,href:'/marketplace'};});
   }).catch(function(){return [];});
   Promise.all([m1,ext]).then(function(res){
-    var items=res[0].concat(res[1]).filter(function(i){return i.inStock!==false;}).slice(0,6);
+    var items=res[0].concat(res[1]).filter(function(i){return i.inStock!==false;}).slice(0,20);
     list.innerHTML=items.length?items.map(function(i){return card(i);}).join(''):'<div class="ksh-mk-empty">No items yet. Tap See all.</div>';
   }).catch(function(){list.innerHTML='<div class="ksh-mk-empty">Could not load items. Tap See all.</div>';});
   // hide the contact card if it only holds contact links
