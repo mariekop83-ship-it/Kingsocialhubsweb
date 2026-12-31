@@ -10,7 +10,7 @@ body{background:#000;color:#eafff1;padding-bottom:110px}.rw{max-width:640px;marg
 .num{font:800 21px monospace;margin:8px 0}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.dim{color:#86a894;font-size:13px}.code{margin-top:8px;padding:12px;border-radius:12px;background:#0f2a1b;border:1px solid #22c55e}
 </style></head><body>
 <header class="rtop"><button id="back" type="button">&larr; Back</button><b>Rent a Number</b><button id="ham" type="button" aria-label="Menu" aria-expanded="false">&#9776; Menu</button></header>
-<nav id="menu"><a href="/dashboard">Dashboard</a><a href="/buy-number">Buy numbers</a><a href="/buy-number-2">Buy Number 2</a><a href="/marketplace">Marketplace</a><a href="/deposit">Add money</a><a href="/transactions">Transactions</a><a href="/support">Support</a></nav>
+<nav id="menu"><a href="/dashboard">Dashboard</a><a href="/buy-number">Buy numbers</a><a href="/marketplace">Marketplace</a><a href="/deposit">Add money</a><a href="/transactions">Transactions</a><a href="/support">Support</a></nav>
 <main class="rw">
 <div class="tabs"><button id="t-new" class="on">Rent</button><button id="t-live">Active</button><button id="t-past">History</button></div>
 <p id="msg" class="dim" role="status"></p>
@@ -20,7 +20,7 @@ body{background:#000;color:#eafff1;padding-bottom:110px}.rw{max-width:640px;marg
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),naira=n=>'₦'+Number(n).toLocaleString('en-NG');
 const token=localStorage.getItem('ksl_token')||localStorage.getItem('token');if(!token)location.href='/login?next=/rental';
-$('back').onclick=()=>{if(document.referrer.startsWith(location.origin)&&history.length>1)history.back();else location.href='/buy-number'};
+$('back').onclick=()=>{if(document.referrer.startsWith(location.origin)&&history.length>1)history.back();else location.href='/dashboard'};
 $('ham').onclick=()=>$('ham').setAttribute('aria-expanded',$('menu').classList.toggle('on'));
 async function api(u,body){const r=await fetch('/api/rent1/'+u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});if(r.status===401)location.href='/login?next=/rental';const d=await r.json();if(!r.ok)throw Error(d.error);return d}
 const say=e=>$('msg').textContent=e.message||e,ask=t=>window.KingUI?KingUI.confirm(t):Promise.resolve(confirm(t));
@@ -44,4 +44,5 @@ $('q').oninput=prices;load();setInterval(poll,8000);
 </script>
 <script src="/js/app-shell.js?v=3" defer></script>
 <script src="/js/loader-failsafe.js?v=1" defer></script>
+<script src="/js/server-switch.js?v=1" defer></script>
 </body></html>
