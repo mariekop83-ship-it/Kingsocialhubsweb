@@ -233,6 +233,9 @@ app.use((req, res, next) => {
   if (/\.(?:bak|backup|old|orig|swp|tmp)$/i.test(req.path || '')) return res.sendStatus(404);
   next();
 });
+// removed features and old number servers
+app.get(/^\/(temp-email|vtu|data-bill|telegram-tick|buy-number-3|buy-number-nova|buy-number-otp)(\.html)?$/, (req, res) => res.redirect('/dashboard'));
+app.get('/buy-number-2', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'buy-number-grizzly.html')));
 app.use(express.static('public', {
   index: false,
   setHeaders(res, filePath) {
@@ -1701,6 +1704,7 @@ app.get('/api/marketplace/products', async (req, res) => {
 // The combined marketplace is now /marketplace. Older links to /marketplace-all go there.
 app.get('/marketplace-all', (req, res) => res.redirect(302, '/marketplace'));
 
+require('./lib/rent-otp')({ app, mongoose, User, Transaction, auth, anyAdminAuth });
 require('./lib/otp-suite')(app, { mongoose, User, Transaction, auth, anyAdminAuth });
 // Airtime / Data / Cable TV via VTUGATE - see lib/vtu.js
 require('./lib/vtu')({ app, mongoose, User, Transaction, auth, anyAdminAuth });
