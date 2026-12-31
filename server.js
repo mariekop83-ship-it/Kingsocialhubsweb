@@ -234,6 +234,7 @@ app.use((req, res, next) => {
   next();
 });
 // removed features and old number servers
+app.get(/^\/buy-number(\.html)?$/, (req, res) => res.redirect('/buy-number-1'));
 app.get(/^\/(activation|websites|temp-email|vtu|data-bill|telegram-tick|buy-number-3|buy-number-nova|buy-number-otp)(\.html)?$/, (req, res) => res.redirect('/dashboard'));
 app.get('/buy-number-2', (req, res) => res.sendFile(require('path').join(__dirname, 'public', 'buy-number-grizzly.html')));
 app.use(express.static('public', {
